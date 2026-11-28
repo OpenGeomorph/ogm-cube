@@ -1,4 +1,4 @@
-# ogm-cube <img src="https://raw.githubusercontent.com/OpenGeomorph/ogm-cube/3da4ed47a99f78457ef0de2d921523d54c6516d1/docs/logo.svg?token=AZNHQKBAH4NIOF4LPGSYEGDLBL3EQ" align="right" height="139" alt="ogm-cube logo" />
+# ogm-cube <img src="https://raw.githubusercontent.com/OpenGeomorph/ogm-cube/3da4ed47a99f78457ef0de2d921523d54c6516d1/docs/logo.svg" align="right" height="139" alt="ogm-cube logo" />
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)]([https://github.com/OpenGeomorph/ogm-cube/blob/main/LICENSE])
 [![Status: design](https://img.shields.io/badge/status-design-lightgrey)](https://github.com/OpenGeomorph/ogm-cube#current-state)
