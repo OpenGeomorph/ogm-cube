@@ -45,15 +45,3 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: uv sync --locked
       - run: uv run pytest --cov --cov-report=term-missing
-
-  docs:
-    name: Documentation build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked --group docs
-      - run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html

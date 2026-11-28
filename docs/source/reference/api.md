@@ -1,6 +1,6 @@
-API reference
-=============
+# API reference
 
+```{eval-rst}
 .. automodule:: ogm_cube
 
 Grid
@@ -13,3 +13,4 @@ Grid
 .. autodata:: ogm_cube.Bounds
 
 .. autodata:: ogm_cube.BBox
+```
