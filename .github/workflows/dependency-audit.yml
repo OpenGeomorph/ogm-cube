@@ -1,0 +1,26 @@
+name: dependency-audit
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths: [uv.lock, pyproject.toml]
+  push:
+    branches: [main]
+    paths: [uv.lock, pyproject.toml]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - run: uv sync --locked --all-groups
+      - run: uv run pip-audit --skip-editable
