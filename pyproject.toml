@@ -13,7 +13,10 @@ license-files = ["LICENSE"]
 authors = [
     { name = "Dennis Handy", email = "dhandy1@uni-koeln.de" },
 ]
-dependencies = []
+dependencies = [
+    "affine>=3.0",
+    "pyproj>=3.6",
+]
 
 [project.urls]
 Repository = "https://github.com/OpenGeomorph/ogm-cube"

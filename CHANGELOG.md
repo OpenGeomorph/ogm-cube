@@ -10,3 +10,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Project scaffold: package layout, pre-commit checks, CI, dependency audit and documentation build (#4)
+- `Grid`: the target grid given by the caller, with its shape, affine transform and WGS84 bounding box, and the
+  type aliases `Bounds` and `BBox` (#9)
