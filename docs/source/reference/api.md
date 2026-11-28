@@ -13,4 +13,19 @@ Grid
 .. autodata:: ogm_cube.Bounds
 
 .. autodata:: ogm_cube.BBox
+
+Cube
+----
+
+.. autoclass:: ogm_cube.CubeWriter
+   :members:
+
+.. autofunction:: ogm_cube.open_cube
+
+.. autoclass:: ogm_cube.Cube
+   :members:
+
+.. autoclass:: ogm_cube.Window
+
+.. autodata:: ogm_cube.FILL_VALUE
 ```

@@ -15,6 +15,8 @@ authors = [
 ]
 dependencies = [
     "affine>=3.0",
+    "netcdf4>=1.7",
+    "numpy>=1.26",
     "pyproj>=3.6",
 ]
 
@@ -33,6 +35,7 @@ dev = [
     "pylint>=3.2",
     "pre-commit>=3.7",
     "pip-audit>=2.7",
+    "rasterio>=1.4",
 ]
 docs = [
     "myst-parser>=4.0",
