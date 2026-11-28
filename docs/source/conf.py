@@ -45,12 +45,19 @@ napoleon_use_ivar = True
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
     "pyproj": ("https://pyproj4.github.io/pyproj/stable", None),
+    "numpy": ("https://numpy.org/doc/stable", None),
 }
 
 # Every cross-reference must resolve, so a renamed class or method breaks the build.
 nitpicky = True
-# affine publishes no Sphinx inventory to link to.
-nitpick_ignore = [("py:class", "affine.Affine")]
+# affine publishes no Sphinx inventory to link to, and numpy's inventory does not list its typing
+# aliases and scalar types as classes.
+nitpick_ignore = [
+    ("py:class", "affine.Affine"),
+    ("py:class", "numpy._typing._array_like.ArrayLike"),
+    ("py:class", "numpy._typing._array_like.NDArray"),
+    ("py:class", "numpy.float32"),
+]
 
 # -- HTML output -------------------------------------------------------------
 

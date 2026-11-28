@@ -5,8 +5,8 @@ and validate datacubes. A datacube holds the layers of an area, such as optical 
 and radar, on one common grid in a single NetCDF4/CF file, together with the provenance of every
 layer.
 
-The package is in its design phase. Today it provides the grid that every layer is placed on; the
-file format, writing and reading follow.
+The package is in its design phase. Today it provides the grid that every layer is placed on and
+writes and reads cubes of float32 layers; provenance and assembling cubes from rasters follow.
 
 ```{toctree}
 :caption: Getting started
@@ -20,6 +20,7 @@ getting-started/installation
 :maxdepth: 2
 
 user-guide/grid
+user-guide/cube
 ```
 
 ```{toctree}
