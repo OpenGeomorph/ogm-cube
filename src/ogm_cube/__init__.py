@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from importlib.metadata import version
 
-__all__ = ["__version__"]
+from ogm_cube.grid import BBox, Bounds, Grid
+
+__all__ = ["BBox", "Bounds", "Grid", "__version__"]
 
 __version__: str = version("ogm-cube")
