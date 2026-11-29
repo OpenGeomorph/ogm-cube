@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Every cube records its format version, the ogm-cube version, its creation time, and UUIDs for the
   cube and each layer (#15)
 - Specification of the cube format, version 0.1, in the documentation (#15)
+- The documentation is published at https://opengeomorph.github.io/ogm-cube/ (#20)
 
 ### Changed
 

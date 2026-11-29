@@ -66,6 +66,7 @@ See [OpenGeomorph](https://github.com/OpenGeomorph) for all packages.
 
 ## Links
 
+* [Documentation](https://opengeomorph.github.io/ogm-cube/)
 * [Contributing](https://github.com/OpenGeomorph/.github/blob/main/CONTRIBUTING.md)
 * License: GNU General Public License v3.0 or later
   ([GPL-3.0-or-later](https://github.com/OpenGeomorph/ogm-cube/blob/main/LICENSE))
