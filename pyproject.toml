@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 authors = [
-    { name = "Dennis Handy", email = "dhandy1@uni-koeln.de" },
+    { name = "Dennis Handy", email = "d.handy@uni-koeln.de" },
 ]
 dependencies = [
     "affine>=3.0",
