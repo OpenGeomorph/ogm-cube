@@ -16,3 +16,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and this changelog (#11)
 - `CubeWriter` and `open_cube`: write named float32 layers on a `Grid` to one NetCDF4/CF file block
   by block, and read windows back, optionally with a halo; NaN marks missing values (#13)
+- `LayerInfo`: what a layer represents and where its values came from, with required and optional
+  fields; URLs are stored without query string, absolute paths as file name only (#15)
+- Every cube records its format version, the ogm-cube version, its creation time, and UUIDs for the
+  cube and each layer (#15)
+- Specification of the cube format, version 0.1, in the documentation (#15)
+
+### Changed
+
+- `CubeWriter.add_layer` takes a `LayerInfo` instead of `units`, and `Cube.layers` returns
+  `LayerInfo` objects instead of units (#15)
+- `open_cube` rejects files without a supported `ogm_cube_format`, including cubes written before
+  this change (#15)

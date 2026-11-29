@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import os
 import re
+import uuid
 from collections.abc import Sequence
+from contextlib import ExitStack
+from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Final, NamedTuple, Self
 
@@ -15,8 +19,12 @@ from numpy.typing import ArrayLike, NDArray
 from pyproj import CRS
 
 from ogm_cube.grid import Grid
+from ogm_cube.layer import LayerInfo, _from_attributes, _to_attributes
 
-__all__ = ["FILL_VALUE", "Cube", "CubeWriter", "Window", "open_cube"]
+__all__ = ["FILL_VALUE", "FORMAT_VERSION", "Cube", "CubeWriter", "Window", "open_cube"]
+
+FORMAT_VERSION: Final = "0.1"
+"""Version of the file format this package writes and reads, stored in every cube."""
 
 FILL_VALUE = np.float32(np.nan)
 """Value of every pixel without data, and of the halo beyond the edge of the cube."""
@@ -47,7 +55,7 @@ class CubeWriter:
 
     Example:
         >>> with CubeWriter("area.nc", grid) as cube:  # doctest: +SKIP
-        ...     cube.add_layer("dem", units="m")
+        ...     cube.add_layer("dem", info)
         ...     cube.write("dem", Window(0, 0, grid.height, grid.width), elevation)
     """
 
@@ -56,7 +64,7 @@ class CubeWriter:
         self._partial = self._path.with_name(self._path.name + ".partial")
         self._grid = grid
         self._dataset = netCDF4.Dataset(self._partial, "w", format="NETCDF4")
-        _write_grid(self._dataset, grid)
+        _write_header(self._dataset, grid)
 
     def __enter__(self) -> Self:
         return self
@@ -67,11 +75,13 @@ class CubeWriter:
         else:
             self._discard()
 
-    def add_layer(self, name: str, *, units: str) -> None:
+    def add_layer(self, name: str, info: LayerInfo) -> None:
         """Add an empty layer; every pixel holds :data:`FILL_VALUE` until it is written.
 
+        The layer gets a new ``layer_id`` (a UUID) besides the attributes from ``info``.
+
         Args:
-            units: Physical units of the values, as a UDUNITS string such as ``"m"`` or ``"1"``.
+            name: Identifier of the layer in this file, chosen freely.
 
         Raises:
             ValueError: If the name is not a valid layer name, reserved, or already taken.
@@ -89,7 +99,8 @@ class CubeWriter:
             complevel=_COMPRESSION_LEVEL,
             chunksizes=chunks,
         )
-        variable.units = units
+        variable.setncatts(_to_attributes(info))
+        variable.layer_id = str(uuid.uuid4())
         variable.grid_mapping = _CRS_VARIABLE
 
     def write(self, name: str, window: Window, data: ArrayLike) -> None:
@@ -122,13 +133,38 @@ class CubeWriter:
 
 
 class Cube:
-    """An open cube for reading. Each process opens the file on its own."""
+    """An open cube for reading. Each process opens the file on its own.
+
+    Raises:
+        ValueError: If the file was not written by ogm-cube, in a format version this package
+            does not read, or a layer lacks a required attribute.
+    """
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
         self._dataset = netCDF4.Dataset(Path(path), "r")
-        self._dataset.set_auto_mask(False)
-        self.grid = _read_grid(self._dataset)
-        """The grid all layers are placed on."""
+        with ExitStack() as cleanup:
+            # Closes the file if reading its header fails; pop_all() keeps it open otherwise.
+            cleanup.callback(self._dataset.close)
+            self._dataset.set_auto_mask(False)
+            self.format_version = _check_format(self._dataset)
+            """Version of the file format the cube was written in."""
+            self.software_version = str(self._dataset.getncattr("ogm_cube_version"))
+            """Version of ogm-cube that wrote the cube."""
+            self.cube_id = str(self._dataset.getncattr("cube_id"))
+            """UUID of the cube, new for every file written."""
+            self.grid = _read_grid(self._dataset)
+            """The grid all layers are placed on."""
+            self.layers = {
+                name: _from_attributes(name, _attributes(variable))
+                for name, variable in self._layer_variables()
+            }
+            """Description and source of every layer, in the order the layers were added."""
+            self.layer_ids = {
+                name: str(variable.getncattr("layer_id"))
+                for name, variable in self._layer_variables()
+            }
+            """UUID of every layer, for references from other cubes."""
+            cleanup.pop_all()
 
     def __enter__(self) -> Self:
         return self
@@ -136,14 +172,12 @@ class Cube:
     def __exit__(self, *_: object) -> None:
         self.close()
 
-    @property
-    def layers(self) -> dict[str, str]:
-        """Layer names, in the order they were added, mapped to their units."""
-        return {
-            name: str(variable.units)
+    def _layer_variables(self) -> list[tuple[str, netCDF4.Variable[Any]]]:
+        return [
+            (name, variable)
             for name, variable in self._dataset.variables.items()
             if name not in _RESERVED_NAMES
-        }
+        ]
 
     def read(self, names: Sequence[str], window: Window, *, halo: int = 0) -> NDArray[np.float32]:
         """Read ``window`` of the named layers, widened by ``halo`` pixels on every side.
@@ -184,11 +218,27 @@ def open_cube(path: str | os.PathLike[str]) -> Cube:
     return Cube(path)
 
 
+def _write_header(dataset: netCDF4.Dataset, grid: Grid) -> None:
+    """Global attributes, dimensions, pixel-centre coordinates and the CF grid mapping."""
+    created = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    software = version("ogm-cube")
+    dataset.setncatts(
+        {
+            "Conventions": "CF-1.11, ACDD-1.3",
+            "ogm_cube_format": FORMAT_VERSION,
+            "ogm_cube_version": software,
+            "date_created": created,
+            "history": f"{created} written by ogm-cube {software}",
+            "cube_id": str(uuid.uuid4()),
+        }
+    )
+    _write_grid(dataset, grid)
+
+
 def _write_grid(dataset: netCDF4.Dataset, grid: Grid) -> None:
     """Dimensions, pixel-centre coordinates and the CF grid mapping, readable by GDAL."""
     left, _, _, top = grid.bounds
     res_x, res_y = grid.resolution
-    dataset.Conventions = "CF-1.11"
     dataset.createDimension("y", grid.height)
     dataset.createDimension("x", grid.width)
     x = dataset.createVariable("x", "f8", ("x",))
@@ -220,6 +270,21 @@ def _read_grid(dataset: netCDF4.Dataset) -> Grid:
     res_x, res_y = transform.a, -transform.e
     bounds = (left, top - height * res_y, left + width * res_x, top)
     return Grid(CRS.from_wkt(str(crs_variable.spatial_ref)), (res_x, res_y), bounds)
+
+
+def _check_format(dataset: netCDF4.Dataset) -> str:
+    if "ogm_cube_format" not in dataset.ncattrs():
+        raise ValueError("not an ogm-cube file: the attribute ogm_cube_format is missing")
+    found = str(dataset.getncattr("ogm_cube_format"))
+    if found != FORMAT_VERSION:
+        raise ValueError(
+            f"unsupported format version {found!r}; this ogm-cube reads {FORMAT_VERSION!r}"
+        )
+    return found
+
+
+def _attributes(variable: netCDF4.Variable[Any]) -> dict[str, Any]:
+    return {name: variable.getncattr(name) for name in variable.ncattrs()}
 
 
 def _layer(dataset: netCDF4.Dataset, name: str) -> netCDF4.Variable[Any]:
