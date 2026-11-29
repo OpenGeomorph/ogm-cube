@@ -6,7 +6,8 @@ and radar, on one common grid in a single NetCDF4/CF file, together with the pro
 layer.
 
 The package is in its design phase. Today it provides the grid that every layer is placed on and
-writes and reads cubes of float32 layers; provenance and assembling cubes from rasters follow.
+writes and reads cubes of float32 layers that describe what they represent and where they came
+from; assembling cubes from rasters follows.
 
 ```{toctree}
 :caption: Getting started
@@ -34,6 +35,7 @@ development/index
 :caption: Reference
 :maxdepth: 2
 
+reference/format
 reference/api
 reference/changelog
 ```

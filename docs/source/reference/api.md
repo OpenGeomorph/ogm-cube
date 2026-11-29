@@ -28,4 +28,13 @@ Cube
 .. autoclass:: ogm_cube.Window
 
 .. autodata:: ogm_cube.FILL_VALUE
+
+.. autodata:: ogm_cube.FORMAT_VERSION
+
+Layer information
+-----------------
+
+.. autoclass:: ogm_cube.LayerInfo
+
+.. autodata:: ogm_cube.RESAMPLING
 ```

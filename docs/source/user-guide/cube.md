@@ -1,8 +1,54 @@
 # Writing and reading a cube
 
 A cube is one NetCDF4 file that follows the CF conventions. It holds named layers on one
-{class}`~ogm_cube.Grid`, each a float32 variable with its physical units. GIS software that reads
-NetCDF through GDAL, such as QGIS, opens every layer directly.
+{class}`~ogm_cube.Grid`, each a float32 variable that states what it represents and where its
+values came from. GIS software that reads NetCDF through GDAL, such as QGIS, opens every layer
+directly and shows that information as metadata. The structure of the file is described in
+{doc}`../reference/format`.
+
+## Describing a layer
+
+Every layer is added with a {class}`~ogm_cube.LayerInfo`:
+
+```python
+from ogm_cube import LayerInfo
+
+dem = LayerInfo(
+    long_name="Surface elevation",
+    units="m",
+    source="copernicus-dem-glo30",
+    source_crs="EPSG:4326",
+    source_resolution=(1 / 3600, 1 / 3600),
+    resampling="bilinear",
+    standard_name="surface_altitude",
+    vertical_datum="EGM2008",
+)
+```
+
+The first six fields are required, and ogm-cube checks them:
+
+long_name, units
+: What the values are and their physical units.
+
+source, source_crs, source_resolution
+: The product or file the values come from, its CRS and its pixel size `(x, y)` in the units of
+  that CRS. A source coarser than the grid has been resampled to a finer resolution than it
+  really has; tools that compute terrain indices need `source_resolution` to notice that.
+
+resampling
+: How the source was brought onto the grid: one of {data}`~ogm_cube.RESAMPLING`, or `"none"`
+  when it already lay on the grid.
+
+The other fields are stored when given: `standard_name` from the CF standard name table,
+`platform`, `instrument`, `band`, `wavelength` and `bandwidth` in nm, `polarisation`,
+`vertical_datum`, `acquisition_time` and `source_items`. Which of them a layer must have depends on
+whoever reads the cube, not on ogm-cube: a layer can hold anything, from reflectance to slope.
+
+If a source failed while a layer was written, set `incomplete`, for example to
+`"source failed: timeout"`. Missing values in that layer then mean an outage, not missing coverage.
+
+A URL in `source` or `source_items` is stored without its query string, so that access tokens of
+signed URLs do not end up in the file. An absolute path is stored as its file name only.
 
 ## Writing
 
@@ -17,15 +63,15 @@ from ogm_cube import CubeWriter, Grid, Window
 grid = Grid("EPSG:32633", (10.0, 10.0), (500_000.0, 4_964_000.0, 536_000.0, 5_000_000.0))
 
 with CubeWriter("area.nc", grid) as cube:
-    cube.add_layer("dem", units="m")
-    cube.add_layer("B04", units="1")
+    cube.add_layer("dem", dem)
     for row in range(0, grid.height, 512):
         height = min(512, grid.height - row)
         block = Window(row, 0, height, grid.width)
         cube.write("dem", block, np.zeros((height, grid.width)))
 ```
 
-A {class}`~ogm_cube.Window` is any rectangle of pixels, given as `row, col, height, width` from the
+The layer name is an identifier chosen freely; it must be unique in the file. A
+{class}`~ogm_cube.Window` is any rectangle of pixels, given as `row, col, height, width` from the
 top-left pixel. Blocks do not have to be whole rows, and a layer can be written in any order.
 Pixels that are never written hold the fill value, NaN.
 
@@ -42,14 +88,27 @@ from ogm_cube import Window, open_cube
 
 with open_cube("area.nc") as cube:
     cube.grid  # the Grid the cube was written on
-    cube.layers  # {"dem": "m", "B04": "1"}
-    data = cube.read(["dem", "B04"], Window(0, 0, 256, 256))
+    cube.layers["dem"].source_resolution  # (0.0002777..., 0.0002777...)
+    data = cube.read(["dem"], Window(0, 0, 256, 256))
 ```
 
 {meth}`~ogm_cube.Cube.read` returns a float32 array of shape `(layers, height, width)`, with the
-layers in the order they were asked for.
+layers in the order they were asked for. `cube.layers` gives the {class}`~ogm_cube.LayerInfo` of
+every layer, in the order the layers were added.
 
 Each process opens the file on its own, so several processes can read one cube at the same time.
+
+## Identifiers and versions
+
+Every cube gets a new `cube_id` and every layer a new `layer_id` when it is written, both UUIDs.
+Other cubes, for example embedding cubes computed from this one, use them to refer to exactly
+these layers; a layer name like `dem` cannot do that, since many cubes have one.
+
+Every cube also records the format version and the version of ogm-cube that wrote it. A cube in a
+format version this package does not read is rejected with an error rather than misread.
+
+Because of the identifiers and the creation time, writing the same data twice gives two different
+files. To compare cubes, compare their values and layer information, not their checksums.
 
 ## Reading with a halo
 

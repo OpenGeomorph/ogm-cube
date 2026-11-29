@@ -1,0 +1,83 @@
+# Cube format, version 0.1
+
+This page specifies the file that {class}`~ogm_cube.CubeWriter` writes and {func}`~ogm_cube.open_cube`
+reads. A reader that does not use ogm-cube can rely on it. Every change to the format raises the
+version in `ogm_cube_format`.
+
+## Container
+
+One NetCDF4 file (HDF5-based) following the CF conventions 1.11 and the ACDD conventions 1.3.
+
+## Dimensions and coordinates
+
+| Name | Type | Content |
+|---|---|---|
+| `y` | dimension | rows, from top to bottom |
+| `x` | dimension | columns, from left to right |
+| `y` | float64 variable on `y` | y of the pixel centres |
+| `x` | float64 variable on `x` | x of the pixel centres |
+
+The coordinate variables have `standard_name` `projection_y_coordinate`/`projection_x_coordinate`
+and the units of the CRS (`m` for metres), or `latitude`/`longitude` with `degrees_north`/
+`degrees_east` for a geographic CRS.
+
+## Grid mapping
+
+A scalar int32 variable `spatial_ref` holds the CRS:
+
+| Attribute | Content |
+|---|---|
+| CF grid mapping attributes | as produced by `pyproj.CRS.to_cf()`, including `crs_wkt` |
+| `spatial_ref` | the CRS as WKT, read by GDAL |
+| `GeoTransform` | the six GDAL transform coefficients, separated by spaces |
+
+`GeoTransform` is the exact grid: the top-left corner of the top-left pixel and the pixel size.
+The pixel-centre coordinates are derived from it.
+
+## Global attributes
+
+| Attribute | Content |
+|---|---|
+| `Conventions` | `CF-1.11, ACDD-1.3` |
+| `ogm_cube_format` | format version, `0.1` |
+| `ogm_cube_version` | version of ogm-cube that wrote the file |
+| `date_created` | UTC time of writing, ISO 8601, e.g. `2026-11-29T09:12:03Z` |
+| `history` | one line per writing step, e.g. `2026-11-29T09:12:03Z written by ogm-cube 0.1.0` |
+| `cube_id` | UUID, new for every file |
+
+## Layers
+
+Every other variable is a layer: float32 on `(y, x)`, `_FillValue` NaN, zlib compression level 4,
+chunks of 256 × 256 pixels (smaller for smaller grids), `grid_mapping = "spatial_ref"`.
+A layer name starts with a letter and contains only letters, digits and underscores; `x`, `y` and
+`spatial_ref` are reserved.
+
+### Required attributes
+
+| Attribute | Type | Content |
+|---|---|---|
+| `long_name` | text | what the values are |
+| `units` | text | UDUNITS units, e.g. `m`, `1`, `dB` |
+| `source` | text | product or file name; URLs without query, paths as file name |
+| `source_crs` | text | `EPSG:<code>` for an exact EPSG match, otherwise WKT |
+| `source_resolution` | two float64 | pixel size `(x, y)` of the source in the units of `source_crs` |
+| `resampling` | text | one of `none`, `nearest`, `bilinear`, `cubic`, `cubic_spline`, `lanczos`, `average`, `mode`, `min`, `max`, `med`, `sum`, `rms` |
+| `layer_id` | text | UUID, new for every layer written |
+
+### Optional attributes
+
+| Attribute | Type | Content |
+|---|---|---|
+| `standard_name` | text | CF standard name |
+| `platform` | text | satellite or aircraft (ACDD) |
+| `instrument` | text | sensor (ACDD) |
+| `band` | text | band name of the sensor |
+| `wavelength` | float64 | central wavelength in nm |
+| `bandwidth` | float64 | width of the band in nm |
+| `polarisation` | text | radar polarisation |
+| `vertical_datum` | text | reference of elevations, e.g. `EGM2008` |
+| `acquisition_time` | text | ISO 8601 date or date and time |
+| `source_items` | list of text | catalogue item IDs or file names, cleaned like `source` |
+| `incomplete` | text | set when a source failed; NaN then means an outage, not missing coverage |
+
+An attribute that does not apply is left out, never written empty.
