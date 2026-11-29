@@ -3,18 +3,39 @@
 from __future__ import annotations
 
 import math
+import uuid
 from pathlib import Path
 
+import netCDF4
 import numpy as np
 import pytest
 import rasterio
 from numpy.typing import NDArray
 
-from ogm_cube import FILL_VALUE, CubeWriter, Grid, Window, open_cube
+import ogm_cube
+from ogm_cube import FILL_VALUE, FORMAT_VERSION, CubeWriter, Grid, LayerInfo, Window, open_cube
 
 #: 40 x 30 pixels of 30 m in UTM 32N.
 GRID = Grid(32632, (30.0, 30.0), (300_000.0, 7_799_100.0, 300_900.0, 7_800_000.0))
-LAYERS = {"dem": "m", "B04": "1", "VV": "dB"}
+
+
+def _info(long_name: str = "Surface elevation", units: str = "m") -> LayerInfo:
+    return LayerInfo(
+        long_name=long_name,
+        units=units,
+        source="test-source",
+        source_crs="EPSG:4326",
+        source_resolution=(1 / 3600, 1 / 3600),
+        resampling="bilinear",
+    )
+
+
+INFO = _info()
+LAYERS = {
+    "dem": INFO,
+    "B04": _info("Sentinel-2 MSI B04 surface reflectance", "1"),
+    "VV": _info("Sentinel-1 C-band VV backscatter", "dB"),
+}
 
 
 def _values(name: str) -> NDArray[np.float32]:
@@ -32,8 +53,8 @@ def _whole() -> Window:
 def cube_path(tmp_path: Path) -> Path:
     path = tmp_path / "cube.nc"
     with CubeWriter(path, GRID) as cube:
-        for name, units in LAYERS.items():
-            cube.add_layer(name, units=units)
+        for name, info in LAYERS.items():
+            cube.add_layer(name, info)
         for start in range(0, GRID.height, 7):  # uneven blocks, the last one shorter
             height = min(7, GRID.height - start)
             block = Window(start, 0, height, GRID.width)
@@ -55,7 +76,7 @@ class TestRoundTrip:
             assert cube.grid == GRID
             assert cube.grid.transform == GRID.transform
 
-    def test_layers_keep_their_order_and_units(self, cube_path: Path) -> None:
+    def test_layers_keep_their_order_and_description(self, cube_path: Path) -> None:
         with open_cube(cube_path) as cube:
             assert cube.layers == LAYERS
             assert list(cube.layers) == list(LAYERS)
@@ -70,7 +91,7 @@ class TestRoundTrip:
     def test_a_rectangle_can_be_written_anywhere(self, tmp_path: Path) -> None:
         path = tmp_path / "patch.nc"
         with CubeWriter(path, GRID) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
             cube.write("dem", Window(10, 5, 4, 3), np.ones((4, 3)))
         with open_cube(path) as cube:
             data = cube.read(["dem"], _whole())[0]
@@ -81,7 +102,7 @@ class TestRoundTrip:
     def test_unwritten_pixels_are_the_fill_value(self, tmp_path: Path) -> None:
         path = tmp_path / "empty.nc"
         with CubeWriter(path, GRID) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
         with open_cube(path) as cube:
             assert np.all(np.isnan(cube.read(["dem"], _whole())))
 
@@ -89,7 +110,7 @@ class TestRoundTrip:
         grid = Grid(4326, (0.5, 0.25), (10.0, 50.0, 12.0, 51.0))
         path = tmp_path / "wgs84.nc"
         with CubeWriter(path, grid) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
         with open_cube(path) as cube:
             assert cube.grid == grid
 
@@ -152,7 +173,7 @@ class TestInvalidInput:
     )
     def test_writing_outside_the_grid_is_rejected(self, tmp_path: Path, window: Window) -> None:
         with CubeWriter(tmp_path / "c.nc", GRID) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
             with pytest.raises(ValueError, match="does not lie inside"):
                 cube.write("dem", window, np.zeros((max(window.height, 1), max(window.width, 1))))
 
@@ -162,7 +183,7 @@ class TestInvalidInput:
 
     def test_data_must_fit_the_window(self, tmp_path: Path) -> None:
         with CubeWriter(tmp_path / "c.nc", GRID) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
             with pytest.raises(ValueError, match="does not fit"):
                 cube.write("dem", Window(0, 0, 2, 3), np.zeros((3, 2)))
 
@@ -176,9 +197,9 @@ class TestInvalidInput:
 
     def test_a_layer_cannot_be_added_twice(self, tmp_path: Path) -> None:
         with CubeWriter(tmp_path / "c.nc", GRID) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
             with pytest.raises(ValueError, match="already exists"):
-                cube.add_layer("dem", units="m")
+                cube.add_layer("dem", INFO)
 
     @pytest.mark.parametrize("name", ["x", "spatial_ref", "1dem", "dem-1", ""])
     def test_invalid_or_reserved_names_are_rejected(self, tmp_path: Path, name: str) -> None:
@@ -186,14 +207,14 @@ class TestInvalidInput:
             CubeWriter(tmp_path / "c.nc", GRID) as cube,
             pytest.raises(ValueError, match="layer name"),
         ):
-            cube.add_layer(name, units="m")
+            cube.add_layer(name, INFO)
 
 
 class TestAtomicWrite:
     def test_a_failure_leaves_no_file(self, tmp_path: Path) -> None:
         path = tmp_path / "c.nc"
         with pytest.raises(RuntimeError), CubeWriter(path, GRID) as cube:
-            cube.add_layer("dem", units="m")
+            cube.add_layer("dem", INFO)
             raise RuntimeError("source raster could not be read")
         assert list(tmp_path.iterdir()) == []
 
@@ -206,8 +227,106 @@ class TestAtomicWrite:
     def test_the_file_appears_only_after_close(self, tmp_path: Path) -> None:
         path = tmp_path / "c.nc"
         cube = CubeWriter(path, GRID)
-        cube.add_layer("dem", units="m")
+        cube.add_layer("dem", INFO)
         assert not path.exists()
         cube.close()
         assert path.exists()
         assert not path.with_name("c.nc.partial").exists()
+
+
+FULL_INFO = LayerInfo(
+    long_name="Sentinel-2 MSI B04 surface reflectance",
+    units="1",
+    source="sentinel-2-l2a",
+    source_crs="EPSG:32632",
+    source_resolution=(10.0, 10.0),
+    resampling="average",
+    standard_name="surface_bidirectional_reflectance",
+    platform="Sentinel-2A",
+    instrument="MSI",
+    band="B04",
+    wavelength=665.0,
+    bandwidth=38.0,
+    acquisition_time="2025-07-14T10:30:31",
+    source_items=(
+        "S2A_MSIL2A_20250714T103031_N0511_R108_T32WNS",
+        "S2A_MSIL2A_20250714T103031_T32WNT",
+    ),
+    incomplete="source failed: timeout",
+)
+
+
+def _write_minimal(path: Path, info: LayerInfo = INFO) -> None:
+    with CubeWriter(path, GRID) as cube:
+        cube.add_layer("dem", info)
+
+
+class TestMetadata:
+    def test_all_fields_round_trip(self, tmp_path: Path) -> None:
+        path = tmp_path / "full.nc"
+        _write_minimal(path, FULL_INFO)
+        with open_cube(path) as cube:
+            assert cube.layers["dem"] == FULL_INFO
+
+    def test_a_single_source_item_round_trips(self, tmp_path: Path) -> None:
+        path = tmp_path / "one.nc"
+        info = LayerInfo(**{**vars(INFO), "source_items": ("tile_1",)})
+        _write_minimal(path, info)
+        with open_cube(path) as cube:
+            assert cube.layers["dem"].source_items == ("tile_1",)
+
+    def test_file_records_format_and_software_version(self, cube_path: Path) -> None:
+        with open_cube(cube_path) as cube:
+            assert cube.format_version == FORMAT_VERSION == "0.1"
+            assert cube.software_version == ogm_cube.__version__
+
+    def test_cube_and_layer_ids_are_uuids(self, cube_path: Path) -> None:
+        with open_cube(cube_path) as cube:
+            ids = [cube.cube_id, *cube.layer_ids.values()]
+        assert all(uuid.UUID(i).version == 4 for i in ids)
+        assert len(set(ids)) == len(ids)
+
+    def test_ids_stay_the_same_when_read_again(self, cube_path: Path) -> None:
+        with open_cube(cube_path) as first, open_cube(cube_path) as second:
+            assert (first.cube_id, first.layer_ids) == (second.cube_id, second.layer_ids)
+
+    def test_every_written_cube_gets_a_new_id(self, tmp_path: Path) -> None:
+        _write_minimal(tmp_path / "a.nc")
+        _write_minimal(tmp_path / "b.nc")
+        with open_cube(tmp_path / "a.nc") as a, open_cube(tmp_path / "b.nc") as b:
+            assert a.cube_id != b.cube_id
+            assert a.layer_ids["dem"] != b.layer_ids["dem"]
+
+    def test_gdal_shows_layer_and_file_metadata(self, tmp_path: Path) -> None:
+        path = tmp_path / "full.nc"
+        _write_minimal(path, FULL_INFO)
+        with rasterio.open(f"NETCDF:{path}:dem") as src:
+            tags = src.tags()
+        assert tags["dem#long_name"] == FULL_INFO.long_name
+        assert tags["dem#source"] == "sentinel-2-l2a"
+        assert tags["dem#resampling"] == "average"
+        assert tags["dem#source_resolution"] == "{10,10}"
+        assert tags["dem#source_items"].startswith("{S2A_MSIL2A")
+        assert uuid.UUID(tags["dem#layer_id"])
+        assert tags["NC_GLOBAL#ogm_cube_format"] == "0.1"
+
+
+class TestForeignFiles:
+    def test_a_file_without_format_version_is_rejected(self, tmp_path: Path) -> None:
+        path = tmp_path / "foreign.nc"
+        with netCDF4.Dataset(path, "w") as ds:
+            ds.title = "not a cube"
+        with pytest.raises(ValueError, match="not an ogm-cube file"):
+            open_cube(path)
+
+    def test_an_unknown_format_version_is_rejected(self, cube_path: Path) -> None:
+        with netCDF4.Dataset(cube_path, "a") as ds:
+            ds.ogm_cube_format = "9.0"
+        with pytest.raises(ValueError, match=r"unsupported format version '9\.0'"):
+            open_cube(cube_path)
+
+    def test_a_layer_without_a_required_attribute_is_rejected(self, cube_path: Path) -> None:
+        with netCDF4.Dataset(cube_path, "a") as ds:
+            ds["dem"].delncattr("resampling")
+        with pytest.raises(ValueError, match="'dem' lacks the required attributes resampling"):
+            open_cube(cube_path)
