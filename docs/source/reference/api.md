@@ -37,4 +37,7 @@ Layer information
 .. autoclass:: ogm_cube.LayerInfo
 
 .. autodata:: ogm_cube.RESAMPLING
+
+.. autoclass:: ogm_cube.OptionalLayerFields
+   :members:
 ```

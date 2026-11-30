@@ -75,6 +75,44 @@ The layer name is an identifier chosen freely; it must be unique in the file. A
 top-left pixel. Blocks do not have to be whole rows, and a layer can be written in any order.
 Pixels that are never written hold the fill value, NaN.
 
+## Building a layer from rasters
+
+{meth}`~ogm_cube.CubeWriter.add_layer_from_rasters` reprojects one band of local raster files onto
+the grid and writes it as a layer:
+
+```python
+with CubeWriter("area.nc", grid) as cube:
+    cube.add_layer_from_rasters(
+        "dem",
+        ["tiles/N44E014.tif", "tiles/N44E015.tif"],
+        long_name="Surface elevation",
+        units="m",
+        source="copernicus-dem-glo30",
+        resampling="bilinear",
+        vertical_datum="EGM2008",
+    )
+```
+
+The resampling method is always given explicitly: which one fits depends on what the layer holds,
+`nearest` or `mode` for classes, `bilinear`, `cubic` or `average` for continuous values. `"none"`
+copies pixels unchanged and is only accepted for rasters that lie exactly on the pixels of the
+grid.
+
+The rasters of one layer must share CRS and resolution, for example tiles of one product. Where
+they overlap, a later raster replaces an earlier one. `source_crs`, `source_resolution` and
+`source_items` are taken from the files.
+
+Each raster is processed only where it reaches the grid, block by block, so memory stays bounded
+even for a global raster on a large grid. The coordinate transformation is exact, and the
+resampling kernel is the same for every block, so the result does not depend on how the work is
+split.
+
+A raster's nodata value becomes NaN. A raster that declares no nodata value has data in every
+pixel: a 0 in a class map stays the class 0. Scale and offset stored with the band are applied, so
+a band stored as integers with a scale factor arrives as physical values.
+
+## Finishing a cube
+
 The file appears only when the `with` block ends without an error. Until then the data go into
 `area.nc.partial`; if writing fails, that file is removed and an existing `area.nc` stays as it
 was.
