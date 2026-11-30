@@ -330,3 +330,15 @@ class TestForeignFiles:
             ds["dem"].delncattr("resampling")
         with pytest.raises(ValueError, match="'dem' lacks the required attributes resampling"):
             open_cube(cube_path)
+
+    @pytest.mark.parametrize(
+        ("attribute", "owner"),
+        [("cube_id", "the cube"), ("ogm_cube_version", "the cube"), ("layer_id", "layer 'dem'")],
+    )
+    def test_a_missing_identifier_is_rejected(
+        self, cube_path: Path, attribute: str, owner: str
+    ) -> None:
+        with netCDF4.Dataset(cube_path, "a") as ds:
+            (ds["dem"] if attribute == "layer_id" else ds).delncattr(attribute)
+        with pytest.raises(ValueError, match=f"{owner} lacks the required attribute {attribute}"):
+            open_cube(cube_path)
