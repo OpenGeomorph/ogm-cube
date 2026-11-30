@@ -1,7 +1,7 @@
 # ogm-cube <img src="https://github.com/OpenGeomorph/ogm-cube/raw/main/docs/logo.svg" align="right" height="139" alt="ogm-cube logo" />
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](https://github.com/OpenGeomorph/ogm-cube/blob/main/LICENSE)
-[![Status: design](https://img.shields.io/badge/status-design-lightgrey)](https://github.com/OpenGeomorph/ogm-cube#current-state)
+[![Status: alpha](https://img.shields.io/badge/status-alpha-lightgrey)](https://github.com/OpenGeomorph/ogm-cube#current-state)
 [![CI](https://github.com/OpenGeomorph/ogm-cube/actions/workflows/ci.yml/badge.svg)](https://github.com/OpenGeomorph/ogm-cube/actions/workflows/ci.yml)
 
 ## About
@@ -12,12 +12,12 @@ in a single file, together with the provenance of every layer.
 
 ## Current state
 
-**Design.** The grid and writing and reading cubes with layer metadata work; assembling cubes from rasters and
-validation follow.
+**Alpha.** Version 0.1.0 builds layers from local rasters, writes and reads cubes with the description and source
+of every layer, and validates them. The API may still change before 1.0. Embedding cubes are not specified yet.
 
 ## Scope
 
-* Define the datacube format, for data cubes and for embedding cubes
+* Define the datacube format, for data cubes and, planned, for embedding cubes
 * Assemble a datacube from local rasters onto a grid given by the caller
 * Write, read and validate datacubes, with the provenance stored in the file
 
@@ -38,23 +38,22 @@ Without `@v0.1.0`, the latest state of `main` is installed.
 ## Usage
 
 ```python
-import numpy as np
-
-from ogm_cube import CubeWriter, Grid, LayerInfo, Window, open_cube
+from ogm_cube import CubeWriter, Grid, Window, open_cube, validate
 
 grid = Grid("EPSG:32633", (10.0, 10.0), (500_000.0, 4_990_000.0, 510_000.0, 5_000_000.0))
-dem = LayerInfo(
-    long_name="Surface elevation",
-    units="m",
-    source="copernicus-dem-glo30",
-    source_crs="EPSG:4326",
-    source_resolution=(1 / 3600, 1 / 3600),
-    resampling="bilinear",
-)
 
 with CubeWriter("area.nc", grid) as cube:
-    cube.add_layer("dem", dem)
-    cube.write("dem", Window(0, 0, grid.height, grid.width), np.zeros(grid.shape))
+    cube.add_layer_from_rasters(
+        "dem",
+        ["dem.tif"],  # any local raster with a CRS
+        long_name="Surface elevation",
+        units="m",
+        source="copernicus-dem-glo30",
+        resampling="bilinear",
+    )
+
+report = validate("area.nc")
+print(report.passed, report.valid_fractions)
 
 with open_cube("area.nc") as cube:
     elevation = cube.read(["dem"], Window(0, 0, 256, 256))  # shape (1, 256, 256)
@@ -69,6 +68,8 @@ See [OpenGeomorph](https://github.com/OpenGeomorph) for all packages.
 ## Links
 
 * [Documentation](https://opengeomorph.github.io/ogm-cube/)
+* [Changelog](https://github.com/OpenGeomorph/ogm-cube/blob/main/CHANGELOG.md)
+* [How to cite](https://github.com/OpenGeomorph/ogm-cube/blob/main/CITATION.cff)
 * [Contributing](https://github.com/OpenGeomorph/.github/blob/main/CONTRIBUTING.md)
 * License: GNU General Public License v3.0 or later
   ([GPL-3.0-or-later](https://github.com/OpenGeomorph/ogm-cube/blob/main/LICENSE))
