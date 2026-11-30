@@ -15,8 +15,11 @@ With pip:
 pip install "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube"
 ```
 
-The runtime dependencies are [pyproj](https://pyproj4.github.io/pyproj/) and
-[affine](https://github.com/rasterio/affine). Both come as wheels; GDAL is not required.
+The runtime dependencies are [netCDF4](https://unidata.github.io/netcdf4-python/),
+[rasterio](https://rasterio.readthedocs.io/), [pyproj](https://pyproj4.github.io/pyproj/),
+[affine](https://github.com/rasterio/affine) and [NumPy](https://numpy.org/). All of them come as
+wheels with their own copies of GDAL, PROJ, HDF5 and netCDF-C; no separate GDAL installation is
+needed.
 
 Check the installation:
 

@@ -8,11 +8,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from functools import cached_property
+from typing import NamedTuple
 
 from affine import Affine
 from pyproj import CRS, Transformer
 
-__all__ = ["BBox", "Bounds", "Grid"]
+__all__ = ["BBox", "Bounds", "Grid", "Window"]
 
 Bounds = tuple[float, float, float, float]
 """``(left, bottom, right, top)`` in the units of a CRS."""
@@ -28,6 +29,15 @@ _DENSIFY_PTS = 21
 
 #: Relative slack when checking that an extent is a whole number of pixels.
 _PIXEL_TOLERANCE = 1e-9
+
+
+class Window(NamedTuple):
+    """A rectangle of pixels on a grid, counted from the top-left pixel."""
+
+    row: int
+    col: int
+    height: int
+    width: int
 
 
 @dataclass(frozen=True, init=False)

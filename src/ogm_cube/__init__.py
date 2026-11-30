@@ -8,8 +8,9 @@ from __future__ import annotations
 
 from importlib.metadata import version
 
-from ogm_cube.cube import FILL_VALUE, FORMAT_VERSION, Cube, CubeWriter, Window, open_cube
-from ogm_cube.grid import BBox, Bounds, Grid
+from ogm_cube.assemble import OptionalLayerFields
+from ogm_cube.cube import FILL_VALUE, FORMAT_VERSION, Cube, CubeWriter, open_cube
+from ogm_cube.grid import BBox, Bounds, Grid, Window
 from ogm_cube.layer import RESAMPLING, LayerInfo
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "CubeWriter",
     "Grid",
     "LayerInfo",
+    "OptionalLayerFields",
     "Window",
     "__version__",
     "open_cube",
