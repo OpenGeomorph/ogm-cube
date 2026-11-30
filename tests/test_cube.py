@@ -342,3 +342,23 @@ class TestForeignFiles:
             (ds["dem"] if attribute == "layer_id" else ds).delncattr(attribute)
         with pytest.raises(ValueError, match=f"{owner} lacks the required attribute {attribute}"):
             open_cube(cube_path)
+
+    @pytest.mark.parametrize("attribute", ["GeoTransform", "spatial_ref"])
+    def test_a_grid_without_its_transform_or_crs_is_rejected(
+        self, cube_path: Path, attribute: str
+    ) -> None:
+        with netCDF4.Dataset(cube_path, "a") as ds:
+            ds["spatial_ref"].delncattr(attribute)
+        message = f"the grid variable spatial_ref lacks the required attribute {attribute}"
+        with pytest.raises(ValueError, match=message):
+            open_cube(cube_path)
+
+    def test_a_file_without_the_grid_is_rejected(self, tmp_path: Path) -> None:
+        path = tmp_path / "gridless.nc"
+        with netCDF4.Dataset(path, "w") as ds:
+            ds.setncatts(
+                {"ogm_cube_format": FORMAT_VERSION, "ogm_cube_version": "0", "cube_id": "id"}
+            )
+            ds.createDimension("y", 3)
+        with pytest.raises(ValueError, match="the cube lacks the grid x, spatial_ref"):
+            open_cube(path)

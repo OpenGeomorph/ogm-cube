@@ -323,13 +323,21 @@ def _write_grid(dataset: netCDF4.Dataset, grid: Grid) -> None:
 def _read_grid(dataset: netCDF4.Dataset) -> Grid:
     """The grid as written by :func:`_write_grid`; the GDAL transform is exact, unlike the
     pixel-centre coordinates."""
+    missing = [name for name in ("y", "x") if name not in dataset.dimensions]
+    if _CRS_VARIABLE not in dataset.variables:
+        missing.append(_CRS_VARIABLE)
+    if missing:
+        raise ValueError(f"the cube lacks the grid {', '.join(missing)}")
     crs_variable = dataset.variables[_CRS_VARIABLE]
-    transform = Affine.from_gdal(*(float(v) for v in str(crs_variable.GeoTransform).split()))
+    owner = f"the grid variable {_CRS_VARIABLE}"
+    geo_transform = _required(crs_variable, "GeoTransform", owner)
+    wkt = _required(crs_variable, "spatial_ref", owner)
+    transform = Affine.from_gdal(*(float(v) for v in geo_transform.split()))
     height, width = len(dataset.dimensions["y"]), len(dataset.dimensions["x"])
     left, top = transform.c, transform.f
     res_x, res_y = transform.a, -transform.e
     bounds = (left, top - height * res_y, left + width * res_x, top)
-    return Grid(CRS.from_wkt(str(crs_variable.spatial_ref)), (res_x, res_y), bounds)
+    return Grid(CRS.from_wkt(wkt), (res_x, res_y), bounds)
 
 
 def _check_format(dataset: netCDF4.Dataset) -> str:
