@@ -180,6 +180,11 @@ class TestUnreadableFiles:
             ds["dem"].delncattr("layer_id")
         self._only_format_failed(cube_path, "layer 'dem' lacks the required attribute layer_id")
 
+    def test_a_grid_without_its_transform(self, cube_path: Path) -> None:
+        with netCDF4.Dataset(cube_path, "a") as ds:
+            ds["spatial_ref"].delncattr("GeoTransform")
+        self._only_format_failed(cube_path, "lacks the required attribute GeoTransform")
+
     def test_a_file_that_is_not_netcdf(self, tmp_path: Path) -> None:
         path = tmp_path / "text.nc"
         path.write_bytes(b"just text")

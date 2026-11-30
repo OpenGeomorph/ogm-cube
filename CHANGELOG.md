@@ -36,5 +36,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LayerInfo` objects instead of units (#15)
 - `open_cube` rejects files without a supported `ogm_cube_format`, including cubes written before
   this change (#15)
-- `open_cube` raises `ValueError` when `cube_id`, `ogm_cube_version` or a `layer_id` is missing,
-  instead of `AttributeError` (#26)
+- `open_cube` raises `ValueError` when `cube_id`, `ogm_cube_version`, a `layer_id` or part of the
+  grid is missing, instead of `AttributeError` or `KeyError` (#26)
