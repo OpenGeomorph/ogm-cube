@@ -148,6 +148,46 @@ format version this package does not read is rejected with an error rather than 
 Because of the identifiers and the creation time, writing the same data twice gives two different
 files. To compare cubes, compare their values and layer information, not their checksums.
 
+## Checking a cube
+
+{func}`~ogm_cube.validate` checks a written cube and reports every problem it finds, not only the
+first:
+
+```python
+from ogm_cube import validate
+
+report = validate("area.nc")
+report.passed  # True if every check passed
+for check in report.failed:
+    print(check.layer, check.name, check.detail)
+```
+
+format
+: The file opens as a cube: a supported format version, the grid, and the required attributes of
+  the cube and of every layer. If this fails, the report holds only this check, since every other
+  check needs an open cube.
+
+layers
+: The cube has at least one layer.
+
+structure
+: Each layer is a float32 variable on the dimensions `y` and `x`, with NaN as fill value and the
+  grid mapping of the cube, as {class}`~ogm_cube.CubeWriter` writes it.
+
+valid_pixels
+: At least one pixel of the layer holds data. A layer marked `incomplete` names the reason in the
+  detail.
+
+finite
+: No pixel is infinite. Missing values are NaN; an infinite value is neither data nor missing.
+
+How much of a layer must hold data depends on what the cube is used for, so `validate` sets no
+threshold. `report.valid_fractions` gives the share of pixels holding data per layer for a
+threshold of your own. Each layer is read block by block, so checking a large cube needs little
+memory.
+
+`report.sha256` is the hash of the file that was checked; see the next section.
+
 ## Checksums
 
 {func}`~ogm_cube.file_sha256` gives the SHA-256 of a file:
@@ -158,10 +198,10 @@ from ogm_cube import file_sha256
 file_sha256("area.nc")  # '3f5a…', 64 hexadecimal digits
 ```
 
-The hash ties a result to exactly these bytes, for example a check of the cube recorded in an
-index: if the file is replaced or changed, the hash no longer matches and the result no longer
-applies. The cube does not store its own hash; whoever needs it keeps it. As said above, two cubes
-written from the same data have different hashes.
+The hash ties a result to exactly these bytes, for example the report of
+{func}`~ogm_cube.validate` recorded in an index: if the file is replaced or changed, the hash no
+longer matches and the result no longer applies. The cube does not store its own hash; whoever
+needs it keeps it. As said above, two cubes written from the same data have different hashes.
 
 ## Reading with a halo
 
