@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `CubeWriter.add_layer_from_rasters`: reproject one band of local rasters onto the grid and write
   it as a layer, block by block and only where each raster reaches the grid; nodata becomes NaN,
   band scale and offset are applied, and source CRS, resolution and files are recorded (#23)
+- `file_sha256`: the SHA-256 of a cube file, to tie a result to exactly these bytes (#25)
 
 ### Changed
 

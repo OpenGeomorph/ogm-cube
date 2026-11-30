@@ -40,4 +40,9 @@ Layer information
 
 .. autoclass:: ogm_cube.OptionalLayerFields
    :members:
+
+Checksums
+---------
+
+.. autofunction:: ogm_cube.file_sha256
 ```

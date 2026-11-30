@@ -9,6 +9,7 @@ from __future__ import annotations
 from importlib.metadata import version
 
 from ogm_cube.assemble import OptionalLayerFields
+from ogm_cube.checksum import file_sha256
 from ogm_cube.cube import FILL_VALUE, FORMAT_VERSION, Cube, CubeWriter, open_cube
 from ogm_cube.grid import BBox, Bounds, Grid, Window
 from ogm_cube.layer import RESAMPLING, LayerInfo
@@ -26,6 +27,7 @@ __all__ = [
     "OptionalLayerFields",
     "Window",
     "__version__",
+    "file_sha256",
     "open_cube",
 ]
 
