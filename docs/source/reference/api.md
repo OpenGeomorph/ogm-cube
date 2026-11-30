@@ -41,6 +41,16 @@ Layer information
 .. autoclass:: ogm_cube.OptionalLayerFields
    :members:
 
+Checking a cube
+---------------
+
+.. autofunction:: ogm_cube.validate
+
+.. autoclass:: ogm_cube.ValidationReport
+   :members: passed, failed
+
+.. autoclass:: ogm_cube.CheckResult
+
 Checksums
 ---------
 

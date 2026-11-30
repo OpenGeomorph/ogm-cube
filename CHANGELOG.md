@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   it as a layer, block by block and only where each raster reaches the grid; nodata becomes NaN,
   band scale and offset are applied, and source CRS, resolution and files are recorded (#23)
 - `file_sha256`: the SHA-256 of a cube file, to tie a result to exactly these bytes (#25)
+- `validate`: check a cube and report every problem at once, with format, layers, structure,
+  pixels holding data and infinite values per layer, and the file's SHA-256 (#26)
 
 ### Changed
 
@@ -34,3 +36,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `LayerInfo` objects instead of units (#15)
 - `open_cube` rejects files without a supported `ogm_cube_format`, including cubes written before
   this change (#15)
+- `open_cube` raises `ValueError` when `cube_id`, `ogm_cube_version`, a `layer_id` or part of the
+  grid is missing, instead of `AttributeError` or `KeyError` (#26)

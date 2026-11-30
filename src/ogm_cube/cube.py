@@ -197,7 +197,7 @@ class Cube:
 
     Raises:
         ValueError: If the file was not written by ogm-cube, in a format version this package
-            does not read, or a layer lacks a required attribute.
+            does not read, or the file or a layer lacks a required attribute.
     """
 
     def __init__(self, path: str | os.PathLike[str]) -> None:
@@ -208,9 +208,9 @@ class Cube:
             self._dataset.set_auto_mask(False)
             self.format_version = _check_format(self._dataset)
             """Version of the file format the cube was written in."""
-            self.software_version = str(self._dataset.getncattr("ogm_cube_version"))
+            self.software_version = _required(self._dataset, "ogm_cube_version", "the cube")
             """Version of ogm-cube that wrote the cube."""
-            self.cube_id = str(self._dataset.getncattr("cube_id"))
+            self.cube_id = _required(self._dataset, "cube_id", "the cube")
             """UUID of the cube, new for every file written."""
             self.grid = _read_grid(self._dataset)
             """The grid all layers are placed on."""
@@ -220,7 +220,7 @@ class Cube:
             }
             """Description and source of every layer, in the order the layers were added."""
             self.layer_ids = {
-                name: str(variable.getncattr("layer_id"))
+                name: _required(variable, "layer_id", f"layer {name!r}")
                 for name, variable in self._layer_variables()
             }
             """UUID of every layer, for references from other cubes."""
@@ -323,13 +323,21 @@ def _write_grid(dataset: netCDF4.Dataset, grid: Grid) -> None:
 def _read_grid(dataset: netCDF4.Dataset) -> Grid:
     """The grid as written by :func:`_write_grid`; the GDAL transform is exact, unlike the
     pixel-centre coordinates."""
+    missing = [name for name in ("y", "x") if name not in dataset.dimensions]
+    if _CRS_VARIABLE not in dataset.variables:
+        missing.append(_CRS_VARIABLE)
+    if missing:
+        raise ValueError(f"the cube lacks the grid {', '.join(missing)}")
     crs_variable = dataset.variables[_CRS_VARIABLE]
-    transform = Affine.from_gdal(*(float(v) for v in str(crs_variable.GeoTransform).split()))
+    owner = f"the grid variable {_CRS_VARIABLE}"
+    geo_transform = _required(crs_variable, "GeoTransform", owner)
+    wkt = _required(crs_variable, "spatial_ref", owner)
+    transform = Affine.from_gdal(*(float(v) for v in geo_transform.split()))
     height, width = len(dataset.dimensions["y"]), len(dataset.dimensions["x"])
     left, top = transform.c, transform.f
     res_x, res_y = transform.a, -transform.e
     bounds = (left, top - height * res_y, left + width * res_x, top)
-    return Grid(CRS.from_wkt(str(crs_variable.spatial_ref)), (res_x, res_y), bounds)
+    return Grid(CRS.from_wkt(wkt), (res_x, res_y), bounds)
 
 
 def _check_format(dataset: netCDF4.Dataset) -> str:
@@ -341,6 +349,13 @@ def _check_format(dataset: netCDF4.Dataset) -> str:
             f"unsupported format version {found!r}; this ogm-cube reads {FORMAT_VERSION!r}"
         )
     return found
+
+
+def _required(item: netCDF4.Dataset | netCDF4.Variable[Any], name: str, owner: str) -> str:
+    """The text attribute ``name`` of a file or a layer, which ``owner`` names in the error."""
+    if name not in item.ncattrs():
+        raise ValueError(f"{owner} lacks the required attribute {name}")
+    return str(item.getncattr(name))
 
 
 def _attributes(variable: netCDF4.Variable[Any]) -> dict[str, Any]:
