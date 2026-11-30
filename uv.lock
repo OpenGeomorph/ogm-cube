@@ -1186,6 +1186,7 @@ dependencies = [
     { name = "netcdf4" },
     { name = "numpy" },
     { name = "pyproj" },
+    { name = "rasterio" },
 ]
 
 [package.dev-dependencies]
@@ -1197,7 +1198,6 @@ dev = [
     { name = "pylint" },
     { name = "pytest" },
     { name = "pytest-cov" },
-    { name = "rasterio" },
     { name = "ruff" },
     { name = "vulture" },
     { name = "xenon" },
@@ -1215,6 +1215,7 @@ requires-dist = [
     { name = "netcdf4", specifier = ">=1.7" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pyproj", specifier = ">=3.6" },
+    { name = "rasterio", specifier = ">=1.4" },
 ]
 
 [package.metadata.requires-dev]
@@ -1226,7 +1227,6 @@ dev = [
     { name = "pylint", specifier = ">=3.2" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
-    { name = "rasterio", specifier = ">=1.4" },
     { name = "ruff", specifier = ">=0.16" },
     { name = "vulture", specifier = ">=2.11" },
     { name = "xenon", specifier = ">=0.9.1" },
