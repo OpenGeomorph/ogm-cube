@@ -30,8 +30,10 @@ Out of scope:
 ## Installation
 
 ```bash
-uv add "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube"
+uv add "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.1.0"
 ```
+
+Without `@v0.1.0`, the latest state of `main` is installed.
 
 ## Usage
 
