@@ -13,6 +13,7 @@ from ogm_cube.checksum import file_sha256
 from ogm_cube.cube import FILL_VALUE, FORMAT_VERSION, Cube, CubeWriter, open_cube
 from ogm_cube.grid import BBox, Bounds, Grid, Window
 from ogm_cube.layer import RESAMPLING, LayerInfo
+from ogm_cube.validation import CheckResult, ValidationReport, validate
 
 __all__ = [
     "FILL_VALUE",
@@ -20,15 +21,18 @@ __all__ = [
     "RESAMPLING",
     "BBox",
     "Bounds",
+    "CheckResult",
     "Cube",
     "CubeWriter",
     "Grid",
     "LayerInfo",
     "OptionalLayerFields",
+    "ValidationReport",
     "Window",
     "__version__",
     "file_sha256",
     "open_cube",
+    "validate",
 ]
 
 __version__: str = version("ogm-cube")
