@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ogm-cube"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Datacube format of OpenGeomorph: build, write, read and validate datacubes"
 readme = "README.md"
 requires-python = ">=3.12"
