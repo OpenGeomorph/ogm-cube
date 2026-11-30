@@ -22,9 +22,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   cube and each layer (#15)
 - Specification of the cube format, version 0.1, in the documentation (#15)
 - The documentation is published at https://opengeomorph.github.io/ogm-cube/ (#20)
+- `CubeWriter.add_layer_from_rasters`: reproject one band of local rasters onto the grid and write
+  it as a layer, block by block and only where each raster reaches the grid; nodata becomes NaN,
+  band scale and offset are applied, and source CRS, resolution and files are recorded (#23)
 
 ### Changed
 
+- rasterio is a runtime dependency (#23)
 - `CubeWriter.add_layer` takes a `LayerInfo` instead of `units`, and `Cube.layers` returns
   `LayerInfo` objects instead of units (#15)
 - `open_cube` rejects files without a supported `ogm_cube_format`, including cubes written before

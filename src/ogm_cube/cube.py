@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any, Final, NamedTuple, Self
+from typing import Any, Final, Self, Unpack
 
 import netCDF4
 import numpy as np
@@ -18,10 +18,17 @@ from affine import Affine
 from numpy.typing import ArrayLike, NDArray
 from pyproj import CRS
 
-from ogm_cube.grid import Grid
+from ogm_cube.assemble import (
+    OptionalLayerFields,
+    _check_aligned,
+    _check_sources,
+    _overlaps,
+    _source_blocks,
+)
+from ogm_cube.grid import Grid, Window
 from ogm_cube.layer import LayerInfo, _from_attributes, _to_attributes
 
-__all__ = ["FILL_VALUE", "FORMAT_VERSION", "Cube", "CubeWriter", "Window", "open_cube"]
+__all__ = ["FILL_VALUE", "FORMAT_VERSION", "Cube", "CubeWriter", "open_cube"]
 
 FORMAT_VERSION: Final = "0.1"
 """Version of the file format this package writes and reads, stored in every cube."""
@@ -35,15 +42,6 @@ _RESERVED_NAMES = frozenset({"x", "y", _CRS_VARIABLE})
 _LAYER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 _CHUNK_SIZE: Final = 256
 _COMPRESSION_LEVEL: Final = 4
-
-
-class Window(NamedTuple):
-    """A rectangle of pixels on a grid, counted from the top-left pixel."""
-
-    row: int
-    col: int
-    height: int
-    width: int
 
 
 class CubeWriter:
@@ -64,6 +62,7 @@ class CubeWriter:
         self._partial = self._path.with_name(self._path.name + ".partial")
         self._grid = grid
         self._dataset = netCDF4.Dataset(self._partial, "w", format="NETCDF4")
+        self._dataset.set_auto_mask(False)
         _write_header(self._dataset, grid)
 
     def __enter__(self) -> Self:
@@ -121,6 +120,67 @@ class CubeWriter:
             )
         rows, cols = _slices(window)
         variable[rows, cols] = values
+
+    def add_layer_from_rasters(
+        self,
+        name: str,
+        paths: Sequence[str | os.PathLike[str]],
+        *,
+        long_name: str,
+        units: str,
+        source: str,
+        resampling: str,
+        band_index: int = 1,
+        **optional: Unpack[OptionalLayerFields],
+    ) -> None:
+        """Reproject one band of local rasters onto the grid and write it as a new layer.
+
+        The rasters must share CRS and resolution, for example tiles of one product. Each raster
+        is processed only where it reaches the grid, block by block, so memory stays bounded.
+        Where rasters overlap, a later one replaces an earlier one. A raster's nodata value
+        becomes NaN; a raster without one has data in every pixel. Scale and offset stored with
+        the band are applied.
+
+        ``source_crs``, ``source_resolution`` and ``source_items`` of the layer are taken from
+        the rasters.
+
+        Args:
+            name: Identifier of the layer in this file.
+            paths: Raster files GDAL can read.
+            resampling: One of :data:`~ogm_cube.RESAMPLING`. ``"none"`` copies pixels and is
+                only accepted for rasters that lie exactly on the grid.
+            band_index: Band of the rasters to read, counted from 1.
+            optional: Optional fields of :class:`~ogm_cube.LayerInfo`.
+
+        Raises:
+            ValueError: If the rasters do not share CRS and resolution, lack the band, are not
+                aligned with the grid for ``"none"``, or none of them reaches the grid; or if a
+                field of the layer information is invalid.
+        """
+        sources = _check_sources(paths, band_index)
+        info = LayerInfo(
+            long_name=long_name,
+            units=units,
+            source=source,
+            source_crs=sources.crs_wkt,
+            source_resolution=sources.resolution,
+            resampling=resampling,
+            source_items=sources.paths,
+            **optional,
+        )
+        if resampling == "none":
+            _check_aligned(sources, self._grid)
+        if not _overlaps(sources, self._grid):
+            raise ValueError("none of the rasters reaches the grid")
+        self.add_layer(name, info)
+        variable = self._dataset.variables[name]
+        for path in sources.paths:
+            for block, data in _source_blocks(path, band_index, self._grid, resampling):
+                rows, cols = _slices(block)
+                current = np.asarray(variable[rows, cols], dtype=np.float32)
+                valid = ~np.isnan(data)
+                current[valid] = data[valid]
+                variable[rows, cols] = current
 
     def close(self) -> None:
         """Finish the file and move it to its final path."""
