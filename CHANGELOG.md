@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- `source` and `source_items` no longer store user names and passwords in URLs, access tokens in
+  `/vsicurl/`, `s3://` and other non-HTTP URLs, or the directories of `file://` URLs. Cubes written
+  with 0.1.0 from such sources still contain them and should be written again (#38)
+
 ## [0.1.0] - 2026-11-30
 
 ### Added

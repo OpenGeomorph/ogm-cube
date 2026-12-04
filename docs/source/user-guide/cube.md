@@ -47,8 +47,13 @@ whoever reads the cube, not on ogm-cube: a layer can hold anything, from reflect
 If a source failed while a layer was written, set `incomplete`, for example to
 `"source failed: timeout"`. Missing values in that layer then mean an outage, not missing coverage.
 
-A URL in `source` or `source_items` is stored without its query string, so that access tokens of
-signed URLs do not end up in the file. An absolute path is stored as its file name only.
+A URL in `source` or `source_items` is stored without user name, password and query string, so that
+credentials and the access tokens of signed URLs do not end up in the file. This also holds for a URL
+inside a GDAL path such as `/vsicurl/https://…`, which is stored as the URL alone. An absolute path,
+the URL of a local file (`file://…`) and any other GDAL `/vsi…` path are stored as the file name only.
+
+Other text is stored as given. This includes GDAL subdataset names such as `NETCDF:"C:/…/a.nc":dem`
+and the text in `incomplete`, so keep credentials and private paths out of them.
 
 ## Writing
 

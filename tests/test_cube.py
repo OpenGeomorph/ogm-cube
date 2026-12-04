@@ -275,6 +275,14 @@ class TestMetadata:
         with open_cube(path) as cube:
             assert cube.layers["dem"].source_items == ("tile_1",)
 
+    def test_credentials_of_a_source_do_not_reach_the_file(self, tmp_path: Path) -> None:
+        path = tmp_path / "signed.nc"
+        url = "/vsicurl/https://user:SECRET@x.org/a.tif?sig=SECRET"
+        _write_minimal(path, LayerInfo(**{**vars(INFO), "source": url, "source_items": (url,)}))
+        assert b"SECRET" not in path.read_bytes()
+        with open_cube(path) as cube:
+            assert cube.layers["dem"].source_items == ("https://x.org/a.tif",)
+
     def test_file_records_format_and_software_version(self, cube_path: Path) -> None:
         with open_cube(cube_path) as cube:
             assert cube.format_version == FORMAT_VERSION == "0.1"
