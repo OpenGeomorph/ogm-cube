@@ -48,6 +48,9 @@ _OPTIONAL_TEXT: Final = (
     "incomplete",
 )
 _OPTIONAL_NUMBERS: Final = ("wavelength", "bandwidth")
+_URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
+#: URL schemes of local files and archives; rasterio joins them with "+", as in zip+file://.
+_LOCAL_SCHEMES: Final = frozenset({"file", "zip", "tar", "gzip"})
 _WINDOWS_ABSOLUTE = re.compile(r"^(?:[A-Za-z]:[\\/]|\\\\)")
 
 
@@ -63,7 +66,8 @@ class LayerInfo:
             reflectance"``.
         units: Physical units as a UDUNITS string, e.g. ``"m"``, ``"1"`` or ``"dB"``.
         source: The product or file the values come from, e.g. ``"copernicus-dem-glo30"``.
-            A URL is stored without its query string, an absolute path as its file name only.
+            A URL is stored without user name, password and query string, an absolute path or
+            the URL of a local file as its file name only.
         source_crs: CRS of the source as any text pyproj understands (``"EPSG:4326"``, WKT,
             PROJ string); stored as ``"EPSG:<code>"`` when it matches an EPSG code exactly and as
             WKT otherwise.
@@ -156,19 +160,38 @@ def _resolution(value: Sequence[float]) -> tuple[float, float]:
 
 
 def _cleaned(text: str) -> str:
-    """A URL without query and fragment, an absolute path as its file name, anything else as is.
+    """``text`` without access tokens, credentials and local directories.
 
-    Signed URLs carry access tokens in their query, and paths name users and machines; neither
-    belongs in a file that is passed on.
+    Signed URLs carry access tokens in their query, URLs can hold a user name and password, and
+    paths name users and machines; none of these belongs in a file that is passed on.
     """
-    parts = urlsplit(text)
-    if parts.scheme in ("http", "https"):
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    if text.startswith("/vsi"):
+        return _cleaned_gdal_path(text)
+    if _URL.match(text):
+        return _cleaned_url(text)
     if _WINDOWS_ABSOLUTE.match(text):
         return PureWindowsPath(text).name
     if text.startswith("/"):
         return PurePosixPath(text).name
     return text
+
+
+def _cleaned_gdal_path(text: str) -> str:
+    """The URL inside a path of a GDAL virtual file system, or the file name if there is none."""
+    # Options such as /vsicurl?url=... can hold tokens anywhere after the question mark.
+    path = text.partition("?")[0]
+    url = _URL.search(path)
+    # Windows rules split at both kinds of slash, and either can follow the /vsi prefix.
+    return _cleaned_url(path[url.start() :]) if url else PureWindowsPath(path).name
+
+
+def _cleaned_url(url: str) -> str:
+    """The file name for a URL of a local file, otherwise the URL without credentials and query."""
+    parts = urlsplit(url)
+    if _LOCAL_SCHEMES.issuperset(parts.scheme.split("+")):
+        return PureWindowsPath(parts.netloc + parts.path).name
+    host = parts.netloc.rpartition("@")[2]
+    return urlunsplit((parts.scheme, host, parts.path, "", ""))
 
 
 def _to_attributes(info: LayerInfo) -> dict[str, Any]:

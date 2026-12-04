@@ -110,6 +110,30 @@ class TestCleaning:
     def test_names_and_relative_paths_stay_unchanged(self, text: str) -> None:
         assert _info(source=text).source == text
 
+    @pytest.mark.parametrize(
+        ("text", "stored"),
+        [
+            ("https://user:SECRET@x.org:8080/a.tif", "https://x.org:8080/a.tif"),
+            ("s3://bucket/a.tif?sig=SECRET", "s3://bucket/a.tif"),
+            ("zip+https://x.org/a.zip?sig=SECRET", "zip+https://x.org/a.zip"),
+            ("/vsicurl/https://x.org/a.tif?sig=SECRET", "https://x.org/a.tif"),
+            ("/vsicurl/https://user:SECRET@x.org/a.tif", "https://x.org/a.tif"),
+            ("/vsizip//vsicurl/https://x.org/a.zip/b.tif", "https://x.org/a.zip/b.tif"),
+            ("/vsicurl?url=https://x.org/a.tif&sig=SECRET", "vsicurl"),
+            ("/vsis3/bucket/a.tif", "a.tif"),
+            ("/vsizip/C:/Users/someone/a.zip/b.tif", "b.tif"),
+            (r"/vsizip/C:\Users\someone\a.zip", "a.zip"),
+            ("file:///C:/Users/someone/a.tif", "a.tif"),
+            ("file:///home/someone/a.tif", "a.tif"),
+            ("zip:///home/someone/a.zip!b.tif", "a.zip!b.tif"),
+            (r"zip://C:\Users\someone\a.zip", "a.zip"),
+        ],
+    )
+    def test_credentials_and_local_directories_are_removed(self, text: str, stored: str) -> None:
+        assert _info(source=text).source == stored
+        # Reading a cube cleans the stored text again, which must not change it.
+        assert _info(source=stored).source == stored
+
     def test_source_items_are_cleaned_like_the_source(self) -> None:
         info = _info(source_items=("/home/someone/a.tif", "https://x.org/b.tif?token=1", "S2A_X"))
         assert info.source_items == ("a.tif", "https://x.org/b.tif", "S2A_X")

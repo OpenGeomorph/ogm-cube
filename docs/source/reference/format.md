@@ -58,7 +58,7 @@ A layer name starts with a letter and contains only letters, digits and undersco
 |---|---|---|
 | `long_name` | text | what the values are |
 | `units` | text | UDUNITS units, e.g. `m`, `1`, `dB` |
-| `source` | text | product or file name; URLs without query, paths as file name |
+| `source` | text | product or file name; URLs without credentials and query, absolute paths as file name |
 | `source_crs` | text | `EPSG:<code>` for an exact EPSG match, otherwise WKT |
 | `source_resolution` | two float64 | pixel size `(x, y)` of the source in the units of `source_crs` |
 | `resampling` | text | one of `none`, `nearest`, `bilinear`, `cubic`, `cubic_spline`, `lanczos`, `average`, `mode`, `min`, `max`, `med`, `sum`, `rms` |
