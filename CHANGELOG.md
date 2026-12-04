@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - `flag_values` and `flag_meanings` in `LayerInfo` and `CubeWriter.add_layer_from_rasters`: mark a
@@ -18,7 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `source` and `source_items` no longer store user names and passwords in URLs, access tokens in
   `/vsicurl/`, `s3://` and other non-HTTP URLs, or the directories of `file://` URLs. Cubes written
-  with 0.1.0 from such sources still contain them and should be written again (#38)
+  with 0.1.0 from such sources still contain them: write them again, and replace credentials in
+  files that were passed on (#38)
 
 ## [0.1.0] - 2026-11-30
 
@@ -43,5 +46,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Documentation at https://opengeomorph.github.io/ogm-cube/ with installation, user guide,
   specification of the cube format and API reference (#11, #15, #20)
 
-[Unreleased]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OpenGeomorph/ogm-cube/releases/tag/v0.1.0

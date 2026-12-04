@@ -6,8 +6,8 @@ abstract: >-
   Datacube format of OpenGeomorph: build, write, read and validate geospatial
   datacubes, with named layers on one grid in a single NetCDF4/CF file together
   with the provenance of every layer.
-version: 0.1.0
-date-released: "2026-11-30"
+version: 0.2.0
+date-released: "2026-12-04"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/OpenGeomorph/ogm-cube"
 url: "https://opengeomorph.github.io/ogm-cube/"

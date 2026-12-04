@@ -12,7 +12,7 @@ in a single file, together with the provenance of every layer.
 
 ## Current state
 
-**Alpha.** Version 0.1.0 builds layers from local rasters, writes and reads cubes with the description and source
+**Alpha.** Version 0.2.0 builds layers from local rasters, writes and reads cubes with the description and source
 of every layer, and validates them. The API may still change before 1.0. Embedding cubes are not specified yet.
 
 ## Scope
@@ -30,10 +30,10 @@ Out of scope:
 ## Installation
 
 ```bash
-uv add "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.1.0"
+uv add "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.2.0"
 ```
 
-Without `@v0.1.0`, the latest state of `main` is installed.
+Without `@v0.2.0`, the latest state of `main` is installed.
 
 ## Usage
 
