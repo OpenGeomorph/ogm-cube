@@ -48,6 +48,8 @@ _OPTIONAL_TEXT: Final = (
     "incomplete",
 )
 _OPTIONAL_NUMBERS: Final = ("wavelength", "bandwidth")
+#: One word per class, of the characters CF allows in flag_meanings.
+_FLAG_MEANING = re.compile(r"[A-Za-z0-9_.+@-]+")
 _URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 #: URL schemes of local files and archives; rasterio joins them with "+", as in zip+file://.
 _LOCAL_SCHEMES: Final = frozenset({"file", "zip", "tar", "gzip"})
@@ -85,6 +87,11 @@ class LayerInfo:
         source_items: Catalogue item IDs or file names of the source, cleaned like ``source``.
         incomplete: Set when a source failed while the layer was written, e.g. ``"source failed:
             timeout"``; missing values then mean an outage, not missing coverage.
+        flag_values: For a layer of classes, the value of each class, e.g. ``(4, 5)``. Needs
+            ``flag_meanings``.
+        flag_meanings: The name of each class in the order of ``flag_values``, e.g.
+            ``("vegetation", "not_vegetated")``. A name is one word of letters, digits and
+            ``_ - . + @``, as in CF.
     """
 
     long_name: str
@@ -104,15 +111,20 @@ class LayerInfo:
     acquisition_time: str | None = None
     source_items: tuple[str, ...] = ()
     incomplete: str | None = None
+    flag_values: tuple[float, ...] = ()
+    flag_meanings: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         _check_required(self)
         _check_optional(self)
+        _check_flags(self.flag_values, self.flag_meanings)
         # The dataclass is frozen, so normalised values can only be set through object.__setattr__.
         object.__setattr__(self, "source", _cleaned(self.source))
         object.__setattr__(self, "source_items", tuple(_cleaned(i) for i in self.source_items))
         object.__setattr__(self, "source_crs", _crs_text(self.source_crs))
         object.__setattr__(self, "source_resolution", _resolution(self.source_resolution))
+        object.__setattr__(self, "flag_values", tuple(float(v) for v in self.flag_values))
+        object.__setattr__(self, "flag_meanings", tuple(self.flag_meanings))
 
 
 def _check_required(info: LayerInfo) -> None:
@@ -132,6 +144,25 @@ def _check_optional(info: LayerInfo) -> None:
         value = getattr(info, name)
         if value is not None and not (math.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be a positive number of nm, got {value}")
+
+
+def _check_flags(values: Sequence[float], meanings: Sequence[str]) -> None:
+    if len(values) != len(meanings):
+        raise ValueError(
+            "flag_values and flag_meanings must have the same length, "
+            f"got {len(values)} and {len(meanings)}"
+        )
+    for value in values:
+        # A layer is float32, so no pixel could equal a value that float32 rounds.
+        if not math.isfinite(value) or float(np.float32(value)) != value:
+            raise ValueError(f"flag value {value} is not a finite number float32 holds exactly")
+    if len(set(values)) != len(values):
+        raise ValueError("flag_values must not repeat a value")
+    for meaning in meanings:
+        if not _FLAG_MEANING.fullmatch(meaning):
+            raise ValueError(
+                f"flag meaning {meaning!r} must be one word of letters, digits and _ - . + @"
+            )
 
 
 def _check_iso_time(text: str) -> None:
@@ -205,6 +236,10 @@ def _to_attributes(info: LayerInfo) -> dict[str, Any]:
             value = np.array(value, dtype=np.float64)
         elif field.name == "source_items":
             value = list(value)
+        elif field.name == "flag_values":
+            value = np.array(value, dtype=np.float32)
+        elif field.name == "flag_meanings":
+            value = " ".join(value)
         attributes[field.name] = value
     return attributes
 
@@ -232,4 +267,7 @@ def _from_attributes(layer: str, attributes: Mapping[str, Any]) -> LayerInfo:
     items = attributes.get("source_items", ())
     # netCDF4 returns a list with one element as a plain string.
     values["source_items"] = (str(items),) if isinstance(items, str) else tuple(map(str, items))
+    # netCDF4 returns an array with one element as a scalar.
+    values["flag_values"] = tuple(np.atleast_1d(attributes.get("flag_values", ())).tolist())
+    values["flag_meanings"] = tuple(str(attributes.get("flag_meanings", "")).split())
     return LayerInfo(**values)

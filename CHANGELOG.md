@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `flag_values` and `flag_meanings` in `LayerInfo` and `CubeWriter.add_layer_from_rasters`: mark a
+  layer as classes and name them, as in CF. The format version stays 0.1 (#35)
+
 ### Fixed
 
 - `source` and `source_items` no longer store user names and passwords in URLs, access tokens in

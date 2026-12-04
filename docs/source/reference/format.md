@@ -1,8 +1,8 @@
 # Cube format, version 0.1
 
 This page specifies the file that {class}`~ogm_cube.CubeWriter` writes and {func}`~ogm_cube.open_cube`
-reads. A reader that does not use ogm-cube can rely on it. Every change to the format raises the
-version in `ogm_cube_format`.
+reads. A reader that does not use ogm-cube can rely on it. A new optional attribute that a reader can
+ignore leaves the version in `ogm_cube_format` as it is; every other change to the format raises it.
 
 ## Container
 
@@ -77,6 +77,8 @@ A layer name starts with a letter and contains only letters, digits and undersco
 | `polarisation` | text | radar polarisation |
 | `vertical_datum` | text | reference of elevations, e.g. `EGM2008` |
 | `acquisition_time` | text | ISO 8601 date or date and time |
+| `flag_values` | float32, one or more | value of each class, for a layer of classes (CF); only together with `flag_meanings` |
+| `flag_meanings` | text | name of each class in the order of `flag_values`, separated by spaces (CF) |
 | `source_items` | list of text | catalogue item IDs or file names, cleaned like `source` |
 | `incomplete` | text | set when a source failed; NaN then means an outage, not missing coverage |
 

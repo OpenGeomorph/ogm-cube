@@ -116,6 +116,40 @@ A raster's nodata value becomes NaN. A raster that declares no nodata value has 
 pixel: a 0 in a class map stays the class 0. Scale and offset stored with the band are applied, so
 a band stored as integers with a scale factor arrives as physical values.
 
+## Layers of classes
+
+A layer can hold classes instead of measurements, for example a land cover map or the scene
+classification of Sentinel-2, which marks clouds and shadows. `flag_values` and `flag_meanings` say
+so and name the classes:
+
+```python
+with CubeWriter("area.nc", grid) as cube:
+    cube.add_layer_from_rasters(
+        "SCL",
+        ["SCL_20m.jp2"],
+        long_name="Sentinel-2 scene classification",
+        units="1",
+        source="sentinel-2-l2a",
+        resampling="nearest",
+        flag_values=(3, 4, 5, 6, 8, 9),
+        flag_meanings=(
+            "cloud_shadow",
+            "vegetation",
+            "not_vegetated",
+            "water",
+            "cloud_medium_probability",
+            "cloud_high_probability",
+        ),
+    )
+```
+
+Both are given together, one name per value. A name is a single word, as CF requires. The layer
+stays float32, and a missing value stays NaN, so it needs no class. ogm-cube does not check that
+every pixel holds one of the classes; the example names only some of them.
+
+The quality of an observation is stored in the same way, as a layer of its own. GDAL and QGIS show
+the two attributes with the other metadata of the layer; they do not label the pixels with them.
+
 ## Finishing a cube
 
 The file appears only when the `with` block ends without an error. Until then the data go into

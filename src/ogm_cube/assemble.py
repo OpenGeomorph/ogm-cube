@@ -43,6 +43,8 @@ class OptionalLayerFields(TypedDict, total=False):
     vertical_datum: str
     acquisition_time: str
     incomplete: str
+    flag_values: tuple[float, ...]
+    flag_meanings: tuple[str, ...]
 
 
 @dataclass(frozen=True)

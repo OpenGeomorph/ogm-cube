@@ -89,6 +89,36 @@ class TestOptionalFields:
             _info(acquisition_time="14.07.2025")
 
 
+class TestFlags:
+    def test_values_and_meanings_are_stored_as_tuples(self) -> None:
+        info = _info(flag_values=[4, 5], flag_meanings=["vegetation", "not_vegetated"])
+        assert info.flag_values == (4.0, 5.0)
+        assert info.flag_meanings == ("vegetation", "not_vegetated")
+
+    @pytest.mark.parametrize(
+        ("values", "meanings"), [((4,), ()), ((), ("water",)), ((4, 5), ("water",))]
+    )
+    def test_every_value_needs_a_meaning(
+        self, values: tuple[float, ...], meanings: tuple[str, ...]
+    ) -> None:
+        with pytest.raises(ValueError, match="must have the same length"):
+            _info(flag_values=values, flag_meanings=meanings)
+
+    @pytest.mark.parametrize("value", [math.nan, math.inf, 0.1, 2**24 + 1])
+    def test_a_value_no_pixel_can_hold_is_rejected(self, value: float) -> None:
+        with pytest.raises(ValueError, match="float32 holds exactly"):
+            _info(flag_values=(value,), flag_meanings=("water",))
+
+    def test_a_repeated_value_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="must not repeat"):
+            _info(flag_values=(1, 1), flag_meanings=("water", "snow"))
+
+    @pytest.mark.parametrize("meaning", ["", "bare soil", "snow,ice", "water\n"])
+    def test_a_meaning_must_be_one_word(self, meaning: str) -> None:
+        with pytest.raises(ValueError, match="must be one word"):
+            _info(flag_values=(1,), flag_meanings=(meaning,))
+
+
 class TestCleaning:
     def test_the_query_of_a_signed_url_is_removed(self) -> None:
         url = "https://example.blob.core.windows.net/cop/dem.tif?sv=2021&sig=SECRET#part"

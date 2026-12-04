@@ -275,6 +275,22 @@ class TestMetadata:
         with open_cube(path) as cube:
             assert cube.layers["dem"].source_items == ("tile_1",)
 
+    @pytest.mark.parametrize(
+        ("values", "meanings"), [((4.0, 6.0), ("vegetation", "water")), ((6.0,), ("water",))]
+    )
+    def test_classes_round_trip_as_cf_attributes(
+        self, tmp_path: Path, values: tuple[float, ...], meanings: tuple[str, ...]
+    ) -> None:
+        path = tmp_path / "classes.nc"
+        info = LayerInfo(**{**vars(INFO), "flag_values": values, "flag_meanings": meanings})
+        _write_minimal(path, info)
+        with netCDF4.Dataset(path) as dataset:
+            variable = dataset.variables["dem"]
+            assert variable.flag_values.dtype == variable.dtype  # as CF requires
+            assert variable.flag_meanings == " ".join(meanings)
+        with open_cube(path) as cube:
+            assert cube.layers["dem"] == info
+
     def test_credentials_of_a_source_do_not_reach_the_file(self, tmp_path: Path) -> None:
         path = tmp_path / "signed.nc"
         url = "/vsicurl/https://user:SECRET@x.org/a.tif?sig=SECRET"
