@@ -45,6 +45,7 @@ class OptionalLayerFields(TypedDict, total=False):
     incomplete: str
     flag_values: tuple[float, ...]
     flag_meanings: tuple[str, ...]
+    acquisition_end: str
 
 
 @dataclass(frozen=True)

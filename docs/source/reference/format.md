@@ -76,7 +76,8 @@ A layer name starts with a letter and contains only letters, digits and undersco
 | `bandwidth` | float64 | width of the band in nm |
 | `polarisation` | text | radar polarisation |
 | `vertical_datum` | text | reference of elevations, e.g. `EGM2008` |
-| `acquisition_time` | text | ISO 8601 date or date and time |
+| `acquisition_time` | text | ISO 8601 date or date and time; the start if `acquisition_end` is given |
+| `acquisition_end` | text | end of the period, like `acquisition_time`; a date includes the whole day |
 | `flag_values` | float32, one or more | value of each class, for a layer of classes (CF); only together with `flag_meanings` |
 | `flag_meanings` | text | name of each class in the order of `flag_values`, separated by spaces (CF) |
 | `source_items` | list of text | catalogue item IDs or file names, cleaned like `source` |
@@ -87,8 +88,12 @@ An attribute that does not apply is left out, never written empty.
 ## Limits
 
 Time
-: A layer describes one point in time, given by `acquisition_time`; there is no time dimension. A
-  time series is several layers or several cubes.
+: A layer describes one point in time, given by `acquisition_time`, or one period, given by
+  `acquisition_time` and `acquisition_end`. There is no time dimension; a time series is several
+  layers or several cubes.
+
+Mosaics
+: `source_items` lists the sources of a layer, but not which pixel comes from which source.
 
 Reproducibility
 : The same data do not give the same bytes. `cube_id` and `layer_id` are new for every file, and

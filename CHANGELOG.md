@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `flag_values` and `flag_meanings` in `LayerInfo` and `CubeWriter.add_layer_from_rasters`: mark a
   layer as classes and name them, as in CF. The format version stays 0.1 (#35)
+- `acquisition_end` in `LayerInfo` and `CubeWriter.add_layer_from_rasters`: the end of the period a
+  layer was acquired in, for example for a mosaic of several days (#42)
 
 ### Fixed
 
