@@ -151,7 +151,8 @@ Every cube also records the format version and the version of ogm-cube that wrot
 format version this package does not read is rejected with an error rather than misread.
 
 Because of the identifiers and the creation time, writing the same data twice gives two different
-files. To compare cubes, compare their values and layer information, not their checksums.
+files; the order of writing and the library versions can change the bytes as well. To compare cubes,
+compare their values and layer information, not their checksums.
 
 ## Checking a cube
 

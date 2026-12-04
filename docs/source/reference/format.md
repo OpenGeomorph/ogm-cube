@@ -81,3 +81,15 @@ A layer name starts with a letter and contains only letters, digits and undersco
 | `incomplete` | text | set when a source failed; NaN then means an outage, not missing coverage |
 
 An attribute that does not apply is left out, never written empty.
+
+## Limits
+
+Time
+: A layer describes one point in time, given by `acquisition_time`; there is no time dimension. A
+  time series is several layers or several cubes.
+
+Reproducibility
+: The same data do not give the same bytes. `cube_id` and `layer_id` are new for every file, and
+  `date_created` and `history` hold the time of writing. Beyond that, the bytes depend on the order in
+  which blocks are written and on the versions of ogm-cube, netCDF and HDF5, which the file records. A
+  checksum therefore identifies a file, not its data.
