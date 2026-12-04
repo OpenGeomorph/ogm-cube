@@ -6,7 +6,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Any, Final
 from urllib.parse import urlsplit, urlunsplit
@@ -45,6 +45,7 @@ _OPTIONAL_TEXT: Final = (
     "polarisation",
     "vertical_datum",
     "acquisition_time",
+    "acquisition_end",
     "incomplete",
 )
 _OPTIONAL_NUMBERS: Final = ("wavelength", "bandwidth")
@@ -83,7 +84,8 @@ class LayerInfo:
         bandwidth: Width of the band in nm.
         polarisation: Radar polarisation, e.g. ``"VV"``.
         vertical_datum: Reference of elevations, e.g. ``"EGM2008"``.
-        acquisition_time: When the source was recorded, as an ISO 8601 date or date and time.
+        acquisition_time: When the source was recorded, as an ISO 8601 date or date and time; the
+            start of the period if ``acquisition_end`` is given.
         source_items: Catalogue item IDs or file names of the source, cleaned like ``source``.
         incomplete: Set when a source failed while the layer was written, e.g. ``"source failed:
             timeout"``; missing values then mean an outage, not missing coverage.
@@ -92,6 +94,9 @@ class LayerInfo:
         flag_meanings: The name of each class in the order of ``flag_values``, e.g.
             ``("vegetation", "not_vegetated")``. A name is one word of letters, digits and
             ``_ - . + @``, as in CF.
+        acquisition_end: End of the period the sources were recorded in, e.g. for a mosaic of
+            several days, as an ISO 8601 date or date and time. Needs ``acquisition_time``. A
+            date includes the whole day.
     """
 
     long_name: str
@@ -113,6 +118,7 @@ class LayerInfo:
     incomplete: str | None = None
     flag_values: tuple[float, ...] = ()
     flag_meanings: tuple[str, ...] = ()
+    acquisition_end: str | None = None
 
     def __post_init__(self) -> None:
         _check_required(self)
@@ -138,8 +144,7 @@ def _check_required(info: LayerInfo) -> None:
 
 
 def _check_optional(info: LayerInfo) -> None:
-    if info.acquisition_time is not None:
-        _check_iso_time(info.acquisition_time)
+    _check_period(info.acquisition_time, info.acquisition_end)
     for name in _OPTIONAL_NUMBERS:
         value = getattr(info, name)
         if value is not None and not (math.isfinite(value) and value > 0):
@@ -165,13 +170,38 @@ def _check_flags(values: Sequence[float], meanings: Sequence[str]) -> None:
             )
 
 
-def _check_iso_time(text: str) -> None:
-    try:
-        datetime.fromisoformat(text)
-    except ValueError:
-        raise ValueError(
-            f"acquisition_time {text!r} is not an ISO 8601 date or date and time"
-        ) from None
+def _check_period(start: str | None, end: str | None) -> None:
+    first = None if start is None else _iso_time("acquisition_time", start)
+    if end is None:
+        return
+    last = _iso_time("acquisition_end", end)
+    if first is None:
+        raise ValueError("acquisition_end needs acquisition_time, the start of the period")
+    if isinstance(first, datetime) and isinstance(last, datetime):
+        if (first.utcoffset() is None) != (last.utcoffset() is None):
+            raise ValueError(
+                "acquisition_time and acquisition_end must both have a UTC offset or both have none"
+            )
+        ordered = first <= last
+    else:
+        # A date stands for the whole day, so only the days can be compared.
+        ordered = _day(first) <= _day(last)
+    if not ordered:
+        raise ValueError(f"acquisition_end {end!r} is earlier than acquisition_time {start!r}")
+
+
+def _iso_time(name: str, text: str) -> date:
+    """A ``date`` for a date alone, a ``datetime`` for a date and time."""
+    for parse in (date.fromisoformat, datetime.fromisoformat):
+        try:
+            return parse(text)
+        except ValueError:
+            continue
+    raise ValueError(f"{name} {text!r} is not an ISO 8601 date or date and time")
+
+
+def _day(value: date) -> date:
+    return value.date() if isinstance(value, datetime) else value
 
 
 def _crs_text(value: str) -> str:

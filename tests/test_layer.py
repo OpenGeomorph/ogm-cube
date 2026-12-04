@@ -89,6 +89,51 @@ class TestOptionalFields:
             _info(acquisition_time="14.07.2025")
 
 
+class TestPeriod:
+    @pytest.mark.parametrize(
+        ("start", "end"),
+        [
+            ("2025-07-14", "2025-07-17"),
+            ("2025-07-14", "2025-07-14"),
+            ("2025-07-14T10:30:31", "2025-07-14T10:30:45"),
+            ("2025-07-14T10:30:31", "2025-07-14"),  # the date includes the whole day
+            ("2025-07-14T12:00:00+02:00", "2025-07-14T10:30:00+00:00"),
+        ],
+    )
+    def test_a_period_is_stored_as_given(self, start: str, end: str) -> None:
+        info = _info(acquisition_time=start, acquisition_end=end)
+        assert (info.acquisition_time, info.acquisition_end) == (start, end)
+        assert _from_attributes("dem", _to_attributes(info)) == info
+
+    @pytest.mark.parametrize(
+        ("start", "end"),
+        [
+            ("2025-07-14", "2025-07-13"),
+            ("2025-07-14T10:30:31", "2025-07-14T10:30:30"),
+            ("2025-07-14T10:30:31", "2025-07-13"),
+            ("2025-07-14T12:00:00+00:00", "2025-07-14T13:00:00+02:00"),
+        ],
+    )
+    def test_the_end_must_not_be_earlier(self, start: str, end: str) -> None:
+        with pytest.raises(ValueError, match="is earlier than acquisition_time"):
+            _info(acquisition_time=start, acquisition_end=end)
+
+    def test_an_end_needs_a_start(self) -> None:
+        with pytest.raises(ValueError, match="acquisition_end needs acquisition_time"):
+            _info(acquisition_end="2025-07-14")
+
+    def test_times_with_and_without_utc_offset_are_not_mixed(self) -> None:
+        with pytest.raises(ValueError, match="both have a UTC offset"):
+            _info(
+                acquisition_time="2025-07-14T10:30:31",
+                acquisition_end="2025-07-15T10:30:31+00:00",
+            )
+
+    def test_an_end_that_is_not_iso_8601_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match=r"acquisition_end .* is not an ISO 8601"):
+            _info(acquisition_time="2025-07-14", acquisition_end="17.07.2025")
+
+
 class TestFlags:
     def test_values_and_meanings_are_stored_as_tuples(self) -> None:
         info = _info(flag_values=[4, 5], flag_meanings=["vegetation", "not_vegetated"])

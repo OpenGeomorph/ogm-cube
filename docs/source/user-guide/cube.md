@@ -41,8 +41,12 @@ resampling
 
 The other fields are stored when given: `standard_name` from the CF standard name table,
 `platform`, `instrument`, `band`, `wavelength` and `bandwidth` in nm, `polarisation`,
-`vertical_datum`, `acquisition_time` and `source_items`. Which of them a layer must have depends on
-whoever reads the cube, not on ogm-cube: a layer can hold anything, from reflectance to slope.
+`vertical_datum`, `acquisition_time`, `acquisition_end` and `source_items`. Which of them a layer must
+have depends on whoever reads the cube, not on ogm-cube: a layer can hold anything, from reflectance
+to slope.
+
+A mosaic of several days has no single acquisition time. Give the first as `acquisition_time` and the
+last as `acquisition_end`, and the images it is made of as `source_items`.
 
 If a source failed while a layer was written, set `incomplete`, for example to
 `"source failed: timeout"`. Missing values in that layer then mean an outage, not missing coverage.

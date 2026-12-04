@@ -248,6 +248,7 @@ FULL_INFO = LayerInfo(
     wavelength=665.0,
     bandwidth=38.0,
     acquisition_time="2025-07-14T10:30:31",
+    acquisition_end="2025-07-14T10:30:45",
     source_items=(
         "S2A_MSIL2A_20250714T103031_N0511_R108_T32WNS",
         "S2A_MSIL2A_20250714T103031_T32WNT",
