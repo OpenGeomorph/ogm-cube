@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 import ogm_cube
 from ogm_cube import FILL_VALUE, FORMAT_VERSION, CubeWriter, Grid, LayerInfo, Window, open_cube
 
-#: 40 x 30 pixels of 30 m in UTM 32N.
+#: 30 x 30 pixels of 30 m in UTM 32N.
 GRID = Grid(32632, (30.0, 30.0), (300_000.0, 7_799_100.0, 300_900.0, 7_800_000.0))
 
 
