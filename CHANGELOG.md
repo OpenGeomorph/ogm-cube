@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Changed
 
 - **Breaking:** the rasters of one layer may differ in CRS and resolution, for example tiles
@@ -60,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Documentation at https://opengeomorph.github.io/ogm-cube/ with installation, user guide,
   specification of the cube format and API reference (#11, #15, #20)
 
-[Unreleased]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/OpenGeomorph/ogm-cube/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OpenGeomorph/ogm-cube/releases/tag/v0.1.0
