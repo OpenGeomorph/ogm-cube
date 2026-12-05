@@ -6,13 +6,13 @@ GitHub, at a released version given by its tag.
 With [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv add "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.2.0"
+uv add "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.3.0"
 ```
 
 With pip:
 
 ```bash
-pip install "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.2.0"
+pip install "ogm-cube @ git+https://github.com/OpenGeomorph/ogm-cube@v0.3.0"
 ```
 
 Without the tag, the latest state of `main` is installed, which may change at any time. The
