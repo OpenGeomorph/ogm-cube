@@ -135,8 +135,30 @@ resampling kernel is the same for every block, so the result does not depend on 
 split.
 
 A raster's nodata value becomes NaN. A raster that declares no nodata value has data in every
-pixel: a 0 in a class map stays the class 0. Scale and offset stored with the band are applied, so
-a band stored as integers with a scale factor arrives as physical values.
+pixel: a 0 in a class map stays the class 0. Scale and offset stored with the band are applied
+after resampling, so a band stored as integers with a scale factor arrives as physical values.
+
+Some products keep scale and offset in their catalogue, not in the raster. `scale` and `offset`
+replace the stored values; each one given replaces its counterpart, the other stays as stored.
+For a Sentinel-2 L2A band of processing baseline 04.00 or later, whose catalogue states an offset
+of −1000 digital numbers:
+
+```python
+cube.add_layer_from_rasters(
+    "B04",
+    ["B04_10m.tif"],
+    long_name="Sentinel-2 MSI B04 surface reflectance",
+    units="1",
+    source="sentinel-2-l2a",
+    resampling="bilinear",
+    scale=0.0001,
+    offset=-0.1,
+)
+```
+
+ogm-cube only decodes stored numbers this way. It converts no values otherwise, for example from
+linear backscatter to dB; that is left to whoever uses the cube. The scale and offset applied are
+not stored in the cube.
 
 ## Layers of classes
 

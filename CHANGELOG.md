@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `scale` and `offset` in `CubeWriter.add_layer_from_rasters`: decode the band with them instead of
+  the values stored in the rasters, for products that keep them only in their catalogue (#50)
+
 ## [0.2.0] - 2026-12-04
 
 ### Added

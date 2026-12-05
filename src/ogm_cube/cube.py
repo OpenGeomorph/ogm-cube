@@ -21,6 +21,7 @@ from pyproj import CRS
 from ogm_cube.assemble import (
     OptionalLayerFields,
     _check_aligned,
+    _check_decoding,
     _check_sources,
     _overlaps,
     _source_blocks,
@@ -131,6 +132,8 @@ class CubeWriter:
         source: str,
         resampling: str,
         band_index: int = 1,
+        scale: float | None = None,
+        offset: float | None = None,
         **optional: Unpack[OptionalLayerFields],
     ) -> None:
         """Reproject one band of rasters onto the grid and write it as a new layer.
@@ -140,7 +143,10 @@ class CubeWriter:
         a remote cloud-optimised GeoTIFF is therefore read only where it covers the grid.
         Where rasters overlap, a later one replaces an earlier one. A raster's nodata value
         becomes NaN; a raster without one has data in every pixel. Scale and offset stored with
-        the band are applied.
+        the band are applied after resampling, so a band of integers with a scale factor arrives
+        as physical values. ``scale`` and ``offset`` replace them for rasters that do not store
+        the right ones, for example a product whose catalogue holds them; they are not stored in
+        the cube.
 
         ``source_crs``, ``source_resolution`` and ``source_items`` of the layer are taken from
         the rasters.
@@ -152,13 +158,17 @@ class CubeWriter:
             resampling: One of :data:`~ogm_cube.RESAMPLING`. ``"none"`` copies pixels and is
                 only accepted for rasters that lie exactly on the grid.
             band_index: Band of the rasters to read, counted from 1.
+            scale: Factor for the values of the band, replacing the one stored in the rasters.
+            offset: Value added after ``scale``, replacing the one stored in the rasters.
             optional: Optional fields of :class:`~ogm_cube.LayerInfo`.
 
         Raises:
             ValueError: If the rasters do not share CRS and resolution, lack the band, are not
-                aligned with the grid for ``"none"``, or none of them reaches the grid; or if a
-                field of the layer information is invalid.
+                aligned with the grid for ``"none"``, or none of them reaches the grid; if
+                ``scale`` is 0 or not finite or ``offset`` is not finite; or if a field of the
+                layer information is invalid.
         """
+        _check_decoding(scale, offset)
         sources = _check_sources(paths, band_index)
         info = LayerInfo(
             long_name=long_name,
@@ -177,7 +187,8 @@ class CubeWriter:
         self.add_layer(name, info)
         variable = self._dataset.variables[name]
         for path in sources.paths:
-            for block, data in _source_blocks(path, band_index, self._grid, resampling):
+            blocks = _source_blocks(path, band_index, self._grid, resampling, scale, offset)
+            for block, data in blocks:
                 rows, cols = _slices(block)
                 current = np.asarray(variable[rows, cols], dtype=np.float32)
                 valid = ~np.isnan(data)
