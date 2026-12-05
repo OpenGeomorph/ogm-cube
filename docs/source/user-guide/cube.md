@@ -86,8 +86,8 @@ Pixels that are never written hold the fill value, NaN.
 
 ## Building a layer from rasters
 
-{meth}`~ogm_cube.CubeWriter.add_layer_from_rasters` reprojects one band of local raster files onto
-the grid and writes it as a layer:
+{meth}`~ogm_cube.CubeWriter.add_layer_from_rasters` reprojects one band of rasters onto the grid
+and writes it as a layer:
 
 ```python
 with CubeWriter("area.nc", grid) as cube:
@@ -106,6 +106,24 @@ The resampling method is always given explicitly: which one fits depends on what
 `nearest` or `mode` for classes, `bilinear`, `cubic` or `average` for continuous values. `"none"`
 copies pixels unchanged and is only accepted for rasters that lie exactly on the pixels of the
 grid.
+
+A raster can be any path GDAL can open: a local file, or a path of a GDAL virtual file system. A
+cloud-optimised GeoTIFF on a web server is read in place with `/vsicurl/`, and only the parts that
+cover the grid are transferred:
+
+```python
+cube.add_layer_from_rasters(
+    "dem",
+    ["/vsicurl/https://example.org/dem/N44E014.tif"],
+    long_name="Surface elevation",
+    units="m",
+    source="copernicus-dem-glo30",
+    resampling="bilinear",
+)
+```
+
+Credentials and the query string of a URL, such as an access token, are not stored in
+`source_items`.
 
 The rasters of one layer must share CRS and resolution, for example tiles of one product. Where
 they overlap, a later raster replaces an earlier one. `source_crs`, `source_resolution` and

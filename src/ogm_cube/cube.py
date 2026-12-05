@@ -133,10 +133,11 @@ class CubeWriter:
         band_index: int = 1,
         **optional: Unpack[OptionalLayerFields],
     ) -> None:
-        """Reproject one band of local rasters onto the grid and write it as a new layer.
+        """Reproject one band of rasters onto the grid and write it as a new layer.
 
         The rasters must share CRS and resolution, for example tiles of one product. Each raster
-        is processed only where it reaches the grid, block by block, so memory stays bounded.
+        is processed only where it reaches the grid, block by block, so memory stays bounded;
+        a remote cloud-optimised GeoTIFF is therefore read only where it covers the grid.
         Where rasters overlap, a later one replaces an earlier one. A raster's nodata value
         becomes NaN; a raster without one has data in every pixel. Scale and offset stored with
         the band are applied.
@@ -146,7 +147,8 @@ class CubeWriter:
 
         Args:
             name: Identifier of the layer in this file.
-            paths: Raster files GDAL can read.
+            paths: Rasters as any path GDAL can open: a local file, or a path of a GDAL
+                virtual file system such as ``/vsicurl/https://...`` or ``/vsimem/...``.
             resampling: One of :data:`~ogm_cube.RESAMPLING`. ``"none"`` copies pixels and is
                 only accepted for rasters that lie exactly on the grid.
             band_index: Band of the rasters to read, counted from 1.
