@@ -50,40 +50,36 @@ class OptionalLayerFields(TypedDict, total=False):
 
 @dataclass(frozen=True)
 class _Sources:
-    """The rasters of one layer, checked to share CRS and resolution."""
+    """The rasters of one layer with the CRS and resolution of each, in the same order."""
 
     paths: tuple[str, ...]
-    crs_wkt: str
-    resolution: tuple[float, float]
+    crs_wkts: tuple[str, ...]
+    resolutions: tuple[tuple[float, float], ...]
 
 
 def _check_sources(paths: Sequence[str | os.PathLike[str]], band_index: int) -> _Sources:
-    """Open every raster once and check band, CRS and resolution against the first one.
+    """Open every raster once and read the CRS and resolution of each.
+
+    The rasters may differ in CRS and resolution, for example tiles from two UTM zones: each is
+    brought onto the grid on its own.
 
     Raises:
-        ValueError: If there is no raster, the band does not exist, a raster has no CRS, or the
-            rasters differ in CRS or resolution.
+        ValueError: If there is no raster, the band does not exist, or a raster has no CRS.
     """
     if not paths:
         raise ValueError("at least one raster is needed")
     texts = tuple(os.fspath(p) for p in paths)
-    first_crs: Any = None
-    first_res: tuple[float, float] = (0.0, 0.0)
+    crs_wkts: list[str] = []
+    resolutions: list[tuple[float, float]] = []
     for text in texts:
         with rasterio.open(text) as src:
             if not 1 <= band_index <= src.count:
                 raise ValueError(f"{text} has {src.count} band(s), not band {band_index}")
             if src.crs is None:
                 raise ValueError(f"{text} has no CRS")
-            res = (float(src.res[0]), float(src.res[1]))
-            if first_crs is None:
-                first_crs, first_res = src.crs, res
-            elif src.crs != first_crs or not _same_resolution(res, first_res):
-                raise ValueError(
-                    f"{text} differs from {texts[0]} in CRS or resolution; the rasters of one "
-                    "layer must share both"
-                )
-    return _Sources(texts, str(first_crs.to_wkt()), first_res)
+            crs_wkts.append(str(src.crs.to_wkt()))
+            resolutions.append((float(src.res[0]), float(src.res[1])))
+    return _Sources(texts, tuple(crs_wkts), tuple(resolutions))
 
 
 def _same_resolution(a: tuple[float, float], b: tuple[float, float]) -> bool:
@@ -92,13 +88,14 @@ def _same_resolution(a: tuple[float, float], b: tuple[float, float]) -> bool:
 
 def _check_aligned(sources: _Sources, grid: Grid) -> None:
     """Raise unless every raster lies exactly on the grid, as ``resampling="none"`` claims."""
-    if not CRS.from_wkt(sources.crs_wkt).equals(grid.crs) or not _same_resolution(
-        sources.resolution, grid.resolution
-    ):
-        raise ValueError(
-            'resampling "none" needs rasters in the CRS and resolution of the grid; '
-            "choose a resampling method"
-        )
+    for crs_wkt, resolution in zip(sources.crs_wkts, sources.resolutions, strict=True):
+        if not CRS.from_wkt(crs_wkt).equals(grid.crs) or not _same_resolution(
+            resolution, grid.resolution
+        ):
+            raise ValueError(
+                'resampling "none" needs rasters in the CRS and resolution of the grid; '
+                "choose a resampling method"
+            )
     left, _, _, top = grid.bounds
     res_x, res_y = grid.resolution
     for path in sources.paths:

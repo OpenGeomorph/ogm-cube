@@ -51,16 +51,16 @@ class TestRequiredFields:
             _info(source_resolution=resolution)
 
     def test_source_resolution_is_stored_as_floats(self) -> None:
-        assert _info(source_resolution=(30, 30)).source_resolution == (30.0, 30.0)
+        assert _info(source_resolution=(30, 30)).source_resolution == ((30.0, 30.0),)
 
 
 class TestSourceCrs:
     @pytest.mark.parametrize("text", ["EPSG:4326", "epsg:4326", CRS.from_epsg(4326).to_wkt()])
     def test_an_exact_epsg_match_is_stored_as_its_code(self, text: str) -> None:
-        assert _info(source_crs=text).source_crs == "EPSG:4326"
+        assert _info(source_crs=text).source_crs == ("EPSG:4326",)
 
     def test_a_crs_without_exact_epsg_match_is_stored_as_wkt(self) -> None:
-        stored = _info(source_crs="+proj=laea +lat_0=52 +lon_0=10 +ellps=GRS80").source_crs
+        stored = _info(source_crs="+proj=laea +lat_0=52 +lon_0=10 +ellps=GRS80").source_crs[0]
         assert stored.startswith("PROJCRS")
         operation = CRS.from_wkt(stored).coordinate_operation
         assert operation is not None
@@ -69,6 +69,34 @@ class TestSourceCrs:
     def test_an_invalid_crs_is_rejected(self) -> None:
         with pytest.raises(CRSError):
             _info(source_crs="no such crs")
+
+
+class TestSeveralSources:
+    def test_each_source_has_its_crs_and_resolution(self) -> None:
+        info = _info(
+            source_crs=("EPSG:32632", "epsg:32633"), source_resolution=((10, 10), (20.0, 20.0))
+        )
+        assert info.source_crs == ("EPSG:32632", "EPSG:32633")
+        assert info.source_resolution == ((10.0, 10.0), (20.0, 20.0))
+
+    def test_a_repeated_combination_is_kept_once(self) -> None:
+        info = _info(
+            source_crs=("EPSG:32632", "EPSG:32633", "EPSG:32632", "EPSG:32632"),
+            source_resolution=((10, 10), (10, 10), (10, 10), (20, 20)),
+        )
+        assert info.source_crs == ("EPSG:32632", "EPSG:32633", "EPSG:32632")
+        assert info.source_resolution == ((10.0, 10.0), (10.0, 10.0), (20.0, 20.0))
+
+    def test_crs_and_resolutions_must_describe_the_same_sources(self) -> None:
+        with pytest.raises(ValueError, match="got 2 CRS and 1 resolutions"):
+            _info(source_crs=("EPSG:32632", "EPSG:32633"), source_resolution=((10, 10),))
+        with pytest.raises(ValueError, match="got 0 CRS and 1 resolutions"):
+            _info(source_crs=(), source_resolution=(10.0, 10.0))
+
+    @pytest.mark.parametrize("resolution", [(10.0,), (10.0, 10.0, 10.0), ((10.0, 10.0, 10.0),)])
+    def test_a_resolution_must_be_pairs(self, resolution: Any) -> None:
+        with pytest.raises(ValueError, match="one pair"):
+            _info(source_resolution=resolution)
 
 
 class TestOptionalFields:
@@ -227,6 +255,26 @@ class TestAttributes:
             incomplete="source failed: timeout",
         )
         assert _from_attributes("dem", _to_attributes(info)) == info
+
+    def test_several_sources_round_trip(self) -> None:
+        info = _info(
+            source_crs=("EPSG:32632", "EPSG:32633"), source_resolution=((10, 10), (10, 10))
+        )
+        attributes = _to_attributes(info)
+        assert attributes["source_crs"] == ["EPSG:32632", "EPSG:32633"]
+        assert attributes["source_resolution"].tolist() == [10.0, 10.0, 10.0, 10.0]
+        assert _from_attributes("dem", attributes) == info
+
+    def test_one_source_is_stored_as_in_format_0_1(self) -> None:
+        attributes = _to_attributes(_info(source_crs="EPSG:4326", source_resolution=(1.0, 2.0)))
+        assert attributes["source_crs"] == "EPSG:4326"
+        assert attributes["source_resolution"].tolist() == [1.0, 2.0]
+
+    def test_an_odd_number_of_resolution_values_is_rejected(self) -> None:
+        attributes = _to_attributes(_info())
+        attributes["source_resolution"] = attributes["source_resolution"][:1]
+        with pytest.raises(ValueError, match="two values per CRS"):
+            _from_attributes("dem", attributes)
 
     def test_a_missing_required_attribute_is_named(self) -> None:
         attributes = _to_attributes(_info())

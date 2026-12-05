@@ -16,7 +16,7 @@ import rasterio
 from affine import Affine
 from numpy.typing import NDArray
 from rasterio.enums import Resampling
-from rasterio.warp import reproject
+from rasterio.warp import reproject, transform_bounds
 
 from ogm_cube import CubeWriter, Grid, Window, assemble, open_cube
 
@@ -150,19 +150,69 @@ class TestSeveralRasters:
         assert np.all(layer[40:50, 40:50] == 3.0)
         assert np.isnan(layer).sum() == layer.size - 100
 
-    def test_rasters_must_share_crs_and_resolution(self, tmp_path: Path) -> None:
-        utm = _on_grid(tmp_path / "u.tif", np.ones((5, 5), np.float32))
-        other = _wgs84_raster(tmp_path / "w.tif")
-        with pytest.raises(ValueError, match=r"w\.tif differs from .*u\.tif in CRS or resolution"):
-            _build(tmp_path, [utm, other], resampling="bilinear")
-        coarse = _write_tif(
-            tmp_path / "c.tif",
-            np.ones((5, 5), np.float32),
-            32632,
-            Affine(60, 0, 300_000, 0, -60, 7_800_000),
+    def test_tiles_from_two_utm_zones_fill_one_layer(self, tmp_path: Path) -> None:
+        # A raster in UTM 33N that covers the whole grid, and a tile on the grid in UTM 32N that
+        # covers its left half and, coming later, replaces it there.
+        west, south, east, north = transform_bounds(GRID.crs, "EPSG:32633", *GRID.bounds)
+        margin = 1_000.0
+        width = int((east - west + 2 * margin) / 30)
+        height = int((north - south + 2 * margin) / 30)
+        zone_33 = _write_tif(
+            tmp_path / "z33.tif",
+            np.full((height, width), 2.0, np.float32),
+            32633,
+            Affine(30, 0, west - margin, 0, -30, north + margin),
         )
-        with pytest.raises(ValueError, match="in CRS or resolution"):
-            _build(tmp_path, [utm, coarse], resampling="bilinear")
+        half = GRID.width // 2
+        zone_32 = _on_grid(tmp_path / "z32.tif", np.full((GRID.height, half), 1.0, np.float32))
+        out = tmp_path / "cube.nc"
+        with CubeWriter(out, GRID) as cube:
+            cube.add_layer_from_rasters(
+                "dem", [zone_33, zone_32], resampling="nearest", **DESCRIPTION
+            )
+        with open_cube(out) as cube:
+            layer = cube.read(["dem"], Window(0, 0, GRID.height, GRID.width))[0]
+            info = cube.layers["dem"]
+        assert np.all(layer[:, :half] == 1.0)
+        assert np.all(layer[:, half:] == 2.0)
+        assert info.source_crs == ("EPSG:32633", "EPSG:32632")
+        assert info.source_resolution == ((30.0, 30.0), (30.0, 30.0))
+        assert info.source_items == ("z33.tif", "z32.tif")
+
+    def test_tiles_of_different_resolution_record_both(self, tmp_path: Path) -> None:
+        fine = _on_grid(tmp_path / "f.tif", np.ones((5, 5), np.float32))
+        left, _, _, top = GRID.bounds
+        coarse = _write_tif(
+            tmp_path / "c.tif", np.ones((5, 5), np.float32), 32632, Affine(60, 0, left, 0, -60, top)
+        )
+        out = tmp_path / "cube.nc"
+        with CubeWriter(out, GRID) as cube:
+            cube.add_layer_from_rasters("dem", [fine, coarse], resampling="nearest", **DESCRIPTION)
+        with open_cube(out) as cube:
+            info = cube.layers["dem"]
+        assert info.source_crs == ("EPSG:32632", "EPSG:32632")
+        assert info.source_resolution == ((30.0, 30.0), (60.0, 60.0))
+
+    def test_tiles_of_one_product_record_their_origin_once(self, tmp_path: Path) -> None:
+        half = GRID.width // 2
+        left = _on_grid(tmp_path / "l.tif", np.ones((GRID.height, half), np.float32))
+        right = _on_grid(tmp_path / "r.tif", np.ones((GRID.height, half), np.float32), at=(0, half))
+        out = tmp_path / "cube.nc"
+        with CubeWriter(out, GRID) as cube:
+            cube.add_layer_from_rasters("dem", [left, right], resampling="none", **DESCRIPTION)
+        with open_cube(out) as cube:
+            info = cube.layers["dem"]
+        assert info.source_crs == ("EPSG:32632",)
+        assert info.source_resolution == ((30.0, 30.0),)
+        assert info.source_items == ("l.tif", "r.tif")
+
+    def test_none_is_rejected_if_one_of_several_rasters_is_in_another_crs(
+        self, tmp_path: Path
+    ) -> None:
+        on_grid = _on_grid(tmp_path / "u.tif", np.ones((5, 5), np.float32))
+        other = _wgs84_raster(tmp_path / "w.tif")
+        with pytest.raises(ValueError, match="CRS and resolution of the grid"):
+            _build(tmp_path, [on_grid, other], resampling="none")
 
 
 class TestValues:
@@ -322,8 +372,8 @@ class TestLayerInfo:
             )
         with open_cube(out) as cube:
             info = cube.layers["dem"]
-        assert info.source_crs == "EPSG:4326"
-        assert info.source_resolution == pytest.approx((0.0005, 0.0005))
+        assert info.source_crs == ("EPSG:4326",)
+        assert info.source_resolution[0] == pytest.approx((0.0005, 0.0005))
         assert info.source_items == ("N69E009.tif",)
         assert info.resampling == "bilinear"
         assert info.vertical_datum == "EGM2008"

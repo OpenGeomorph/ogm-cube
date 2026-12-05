@@ -71,10 +71,14 @@ class LayerInfo:
         source: The product or file the values come from, e.g. ``"copernicus-dem-glo30"``.
             A URL is stored without user name, password and query string, an absolute path or
             the URL of a local file as its file name only.
-        source_crs: CRS of the source as any text pyproj understands (``"EPSG:4326"``, WKT,
-            PROJ string); stored as ``"EPSG:<code>"`` when it matches an EPSG code exactly and as
-            WKT otherwise.
-        source_resolution: Pixel size ``(x, y)`` of the source in the units of ``source_crs``.
+        source_crs: CRS of each source, e.g. ``("EPSG:32632", "EPSG:32633")`` for tiles from two
+            UTM zones, as any text pyproj understands (``"EPSG:4326"``, WKT, PROJ string);
+            stored as ``"EPSG:<code>"`` when it matches an EPSG code exactly and as WKT
+            otherwise. The pixels of the layer always lie on the grid of the cube; this field
+            only records where they came from.
+        source_resolution: Pixel size ``(x, y)`` of each source in the units of its CRS, in the
+            order of ``source_crs``. Combinations of CRS and resolution that repeat are kept
+            once. A single CRS and a single pair are accepted for a layer from one source.
         resampling: How the source was brought onto the grid, one of :data:`RESAMPLING`.
         standard_name: Name from the CF standard name table, e.g. ``"surface_altitude"``.
         platform: Satellite or aircraft, e.g. ``"Sentinel-2A"``.
@@ -102,8 +106,8 @@ class LayerInfo:
     long_name: str
     units: str
     source: str
-    source_crs: str
-    source_resolution: tuple[float, float]
+    source_crs: tuple[str, ...]
+    source_resolution: tuple[tuple[float, float], ...]
     resampling: str
     standard_name: str | None = None
     platform: str | None = None
@@ -127,8 +131,9 @@ class LayerInfo:
         # The dataclass is frozen, so normalised values can only be set through object.__setattr__.
         object.__setattr__(self, "source", _cleaned(self.source))
         object.__setattr__(self, "source_items", tuple(_cleaned(i) for i in self.source_items))
-        object.__setattr__(self, "source_crs", _crs_text(self.source_crs))
-        object.__setattr__(self, "source_resolution", _resolution(self.source_resolution))
+        crs, resolution = _origins(self.source_crs, self.source_resolution)
+        object.__setattr__(self, "source_crs", crs)
+        object.__setattr__(self, "source_resolution", resolution)
         object.__setattr__(self, "flag_values", tuple(float(v) for v in self.flag_values))
         object.__setattr__(self, "flag_meanings", tuple(self.flag_meanings))
 
@@ -204,6 +209,29 @@ def _day(value: date) -> date:
     return value.date() if isinstance(value, datetime) else value
 
 
+def _origins(
+    crs: str | Sequence[str], resolution: Sequence[float] | Sequence[Sequence[float]]
+) -> tuple[tuple[str, ...], tuple[tuple[float, float], ...]]:
+    """CRS and resolution of each source, normalised, with repeated combinations kept once."""
+    texts = (crs,) if isinstance(crs, str) else tuple(crs)
+    shape = np.shape(resolution)
+    if shape == (2,):
+        pairs: Sequence[Any] = (resolution,)
+    elif len(shape) == 2 and shape[1] == 2:
+        pairs = resolution
+    else:
+        raise ValueError(
+            f"source_resolution must be one pair (x, y) or one pair per CRS, got {resolution!r}"
+        )
+    if not texts or len(texts) != len(pairs):
+        raise ValueError(
+            "source_crs and source_resolution must describe the same sources, "
+            f"got {len(texts)} CRS and {len(pairs)} resolutions"
+        )
+    origins = dict.fromkeys(zip(map(_crs_text, texts), map(_resolution, pairs), strict=True))
+    return tuple(c for c, _ in origins), tuple(r for _, r in origins)
+
+
 def _crs_text(value: str) -> str:
     """``"EPSG:<code>"`` for an exact EPSG match, WKT otherwise, so the CRS is never changed."""
     crs = CRS.from_user_input(value)
@@ -262,8 +290,11 @@ def _to_attributes(info: LayerInfo) -> dict[str, Any]:
         value = getattr(info, field.name)
         if value is None or value == ():
             continue
-        if field.name == "source_resolution":
-            value = np.array(value, dtype=np.float64)
+        if field.name == "source_crs":
+            # One CRS stays a plain text, as in format 0.1.
+            value = value[0] if len(value) == 1 else list(value)
+        elif field.name == "source_resolution":
+            value = np.array(value, dtype=np.float64).ravel()
         elif field.name == "source_items":
             value = list(value)
         elif field.name == "flag_values":
@@ -286,18 +317,24 @@ def _from_attributes(layer: str, attributes: Mapping[str, Any]) -> LayerInfo:
         raise ValueError(f"layer {layer!r} lacks the required attributes {', '.join(missing)}")
     values: dict[str, Any] = {
         name: str(attributes[name])
-        for name in (*_REQUIRED_TEXT, "source_crs", *_OPTIONAL_TEXT)
+        for name in (*_REQUIRED_TEXT, *_OPTIONAL_TEXT)
         if name in attributes
     }
     values.update(
         {name: float(attributes[name]) for name in _OPTIONAL_NUMBERS if name in attributes}
     )
-    resolution = attributes["source_resolution"]
-    values["source_resolution"] = (float(resolution[0]), float(resolution[1]))
-    items = attributes.get("source_items", ())
-    # netCDF4 returns a list with one element as a plain string.
-    values["source_items"] = (str(items),) if isinstance(items, str) else tuple(map(str, items))
+    values["source_crs"] = _texts(attributes["source_crs"])
+    resolution = np.atleast_1d(attributes["source_resolution"]).astype(np.float64)
+    if resolution.size % 2:
+        raise ValueError(f"layer {layer!r}: source_resolution must hold two values per CRS")
+    values["source_resolution"] = tuple(map(tuple, resolution.reshape(-1, 2).tolist()))
+    values["source_items"] = _texts(attributes.get("source_items", ()))
     # netCDF4 returns an array with one element as a scalar.
     values["flag_values"] = tuple(np.atleast_1d(attributes.get("flag_values", ())).tolist())
     values["flag_meanings"] = tuple(str(attributes.get("flag_meanings", "")).split())
     return LayerInfo(**values)
+
+
+def _texts(value: Any) -> tuple[str, ...]:
+    # netCDF4 returns a list of texts with one element as a plain string.
+    return (str(value),) if isinstance(value, str) else tuple(map(str, value))

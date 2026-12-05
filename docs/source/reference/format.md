@@ -1,8 +1,12 @@
-# Cube format, version 0.1
+# Cube format, version 0.2
 
 This page specifies the file that {class}`~ogm_cube.CubeWriter` writes and {func}`~ogm_cube.open_cube`
 reads. A reader that does not use ogm-cube can rely on it. A new optional attribute that a reader can
 ignore leaves the version in `ogm_cube_format` as it is; every other change to the format raises it.
+
+Version 0.2 differs from 0.1 in one point: a layer can come from sources in several CRS and
+resolutions, and `source_crs` and `source_resolution` then hold one entry per combination. A layer
+from one CRS and resolution is stored as in 0.1. ogm-cube reads both versions.
 
 ## Container
 
@@ -39,7 +43,7 @@ The pixel-centre coordinates are derived from it.
 | Attribute | Content |
 |---|---|
 | `Conventions` | `CF-1.11, ACDD-1.3` |
-| `ogm_cube_format` | format version, `0.1` |
+| `ogm_cube_format` | format version, `0.2` |
 | `ogm_cube_version` | version of ogm-cube that wrote the file |
 | `date_created` | UTC time of writing, ISO 8601, e.g. `2026-11-29T09:12:03Z` |
 | `history` | one line per writing step, e.g. `2026-11-29T09:12:03Z written by ogm-cube 0.1.0` |
@@ -59,8 +63,8 @@ A layer name starts with a letter and contains only letters, digits and undersco
 | `long_name` | text | what the values are |
 | `units` | text | UDUNITS units, e.g. `m`, `1`, `dB` |
 | `source` | text | product or file name; URLs without credentials and query, absolute paths as file name |
-| `source_crs` | text | `EPSG:<code>` for an exact EPSG match, otherwise WKT |
-| `source_resolution` | two float64 | pixel size `(x, y)` of the source in the units of `source_crs` |
+| `source_crs` | text, or list of text | CRS of the sources: `EPSG:<code>` for an exact EPSG match, otherwise WKT; a list for sources in several CRS or resolutions |
+| `source_resolution` | float64, two per entry of `source_crs` | pixel size `(x, y)` of the sources in the units of the CRS at the same position |
 | `resampling` | text | one of `none`, `nearest`, `bilinear`, `cubic`, `cubic_spline`, `lanczos`, `average`, `mode`, `min`, `max`, `med`, `sum`, `rms` |
 | `layer_id` | text | UUID, new for every layer written |
 
@@ -94,6 +98,8 @@ Time
 
 Mosaics
 : `source_items` lists the sources of a layer, but not which pixel comes from which source.
+  `source_crs` and `source_resolution` name each combination of CRS and resolution among the
+  sources once, without saying which item has which.
 
 Reproducibility
 : The same data do not give the same bytes. `cube_id` and `layer_id` are new for every file, and
