@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import re
+import threading
+from collections.abc import Iterator
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
@@ -308,3 +313,85 @@ class TestFootprint:
             assert assemble._kernel_scales(src, GRID, Window(0, 0, 1, 1)) == (1.0, 1.0)
         monkeypatch.undo()
         np.testing.assert_array_equal(_build(tmp_path, [path], resampling="bilinear"), expected)
+
+
+class _RangeHandler(SimpleHTTPRequestHandler):
+    """Serves files of one directory and answers range requests, as GDAL's /vsicurl/ needs."""
+
+    ranges: list[str]
+
+    def do_HEAD(self) -> None:
+        self._serve(with_body=False)
+
+    def do_GET(self) -> None:
+        self._serve(with_body=True)
+
+    def _serve(self, *, with_body: bool) -> None:
+        path = Path(self.directory) / self.path.lstrip("/")
+        if not path.is_file():
+            self.send_error(404)
+            return
+        data = path.read_bytes()
+        start, end = 0, len(data) - 1
+        requested = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+        if requested:
+            start = int(requested[1])
+            end = min(int(requested[2] or end), end)
+            self.ranges.append(requested[0])
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+        else:
+            self.send_response(200)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        if with_body:
+            self.wfile.write(data[start : end + 1])
+
+    def log_message(self, *_: Any) -> None:
+        pass
+
+
+@pytest.fixture
+def web_server(tmp_path: Path) -> Iterator[tuple[str, list[str]]]:
+    """A web server on the loopback interface for ``tmp_path``: its URL and the ranges it served."""
+    ranges: list[str] = []
+    handler = partial(
+        type("Handler", (_RangeHandler,), {"ranges": ranges}), directory=str(tmp_path)
+    )
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}", ranges
+    server.shutdown()
+    server.server_close()
+
+
+class TestGdalPaths:
+    def test_a_raster_in_memory_is_read(self, tmp_path: Path) -> None:
+        path = _wgs84_raster(tmp_path / "src.tif")
+        expected = _build(tmp_path, [path], resampling="bilinear")
+        with rasterio.MemoryFile(path.read_bytes(), filename="src.tif") as memory:
+            assert memory.name.startswith("/vsimem/")
+            layer = _build(tmp_path, [memory.name], resampling="bilinear")
+        np.testing.assert_array_equal(layer, expected)
+
+    def test_a_raster_on_a_web_server_is_read_in_ranges(
+        self, tmp_path: Path, web_server: tuple[str, list[str]]
+    ) -> None:
+        url, ranges = web_server
+        path = _wgs84_raster(tmp_path / "src.tif")
+        expected = _build(tmp_path, [path], resampling="bilinear")
+        out = tmp_path / "remote.nc"
+        with (
+            rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="0"),
+            CubeWriter(out, GRID) as cube,
+        ):
+            cube.add_layer_from_rasters(
+                "dem", [f"/vsicurl/{url}/src.tif"], resampling="bilinear", **DESCRIPTION
+            )
+        with open_cube(out) as cube:
+            layer = cube.read(["dem"], Window(0, 0, GRID.height, GRID.width))[0]
+            assert cube.layers["dem"].source_items == (f"{url}/src.tif",)
+        np.testing.assert_array_equal(layer, expected)
+        assert ranges
