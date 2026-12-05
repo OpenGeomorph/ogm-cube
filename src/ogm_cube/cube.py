@@ -31,8 +31,10 @@ from ogm_cube.layer import LayerInfo, _from_attributes, _to_attributes
 
 __all__ = ["FILL_VALUE", "FORMAT_VERSION", "Cube", "CubeWriter", "open_cube"]
 
-FORMAT_VERSION: Final = "0.1"
-"""Version of the file format this package writes and reads, stored in every cube."""
+FORMAT_VERSION: Final = "0.2"
+"""Version of the file format this package writes, stored in every cube."""
+
+_READABLE_FORMATS: Final = ("0.1", FORMAT_VERSION)
 
 FILL_VALUE = np.float32(np.nan)
 """Value of every pixel without data, and of the halo beyond the edge of the cube."""
@@ -138,15 +140,15 @@ class CubeWriter:
     ) -> None:
         """Reproject one band of rasters onto the grid and write it as a new layer.
 
-        The rasters must share CRS and resolution, for example tiles of one product. Each raster
-        is processed only where it reaches the grid, block by block, so memory stays bounded;
-        a remote cloud-optimised GeoTIFF is therefore read only where it covers the grid.
-        Where rasters overlap, a later one replaces an earlier one. A raster's nodata value
-        becomes NaN; a raster without one has data in every pixel. Scale and offset stored with
-        the band are applied after resampling, so a band of integers with a scale factor arrives
-        as physical values. ``scale`` and ``offset`` replace them for rasters that do not store
-        the right ones, for example a product whose catalogue holds them; they are not stored in
-        the cube.
+        The rasters can differ in CRS and resolution, for example tiles from two UTM zones. Each
+        raster is brought onto the grid on its own, only where it reaches the grid and block by
+        block, so memory stays bounded; a remote cloud-optimised GeoTIFF is therefore read only
+        where it covers the grid. Where rasters overlap, a later one replaces an earlier one. A
+        raster's nodata value becomes NaN; a raster without one has data in every pixel. Scale
+        and offset stored with the band are applied after resampling, so a band of integers with
+        a scale factor arrives as physical values. ``scale`` and ``offset`` replace them for
+        rasters that do not store the right ones, for example a product whose catalogue holds
+        them; they are not stored in the cube.
 
         ``source_crs``, ``source_resolution`` and ``source_items`` of the layer are taken from
         the rasters.
@@ -163,10 +165,10 @@ class CubeWriter:
             optional: Optional fields of :class:`~ogm_cube.LayerInfo`.
 
         Raises:
-            ValueError: If the rasters do not share CRS and resolution, lack the band, are not
-                aligned with the grid for ``"none"``, or none of them reaches the grid; if
-                ``scale`` is 0 or not finite or ``offset`` is not finite; or if a field of the
-                layer information is invalid.
+            ValueError: If a raster lacks the band or a CRS, the rasters are not aligned with
+                the grid for ``"none"``, or none of them reaches the grid; if ``scale`` is 0 or
+                not finite or ``offset`` is not finite; or if a field of the layer information
+                is invalid.
         """
         _check_decoding(scale, offset)
         sources = _check_sources(paths, band_index)
@@ -174,8 +176,8 @@ class CubeWriter:
             long_name=long_name,
             units=units,
             source=source,
-            source_crs=sources.crs_wkt,
-            source_resolution=sources.resolution,
+            source_crs=sources.crs_wkts,
+            source_resolution=sources.resolutions,
             resampling=resampling,
             source_items=sources.paths,
             **optional,
@@ -357,10 +359,9 @@ def _check_format(dataset: netCDF4.Dataset) -> str:
     if "ogm_cube_format" not in dataset.ncattrs():
         raise ValueError("not an ogm-cube file: the attribute ogm_cube_format is missing")
     found = str(dataset.getncattr("ogm_cube_format"))
-    if found != FORMAT_VERSION:
-        raise ValueError(
-            f"unsupported format version {found!r}; this ogm-cube reads {FORMAT_VERSION!r}"
-        )
+    if found not in _READABLE_FORMATS:
+        readable = ", ".join(repr(v) for v in _READABLE_FORMATS)
+        raise ValueError(f"unsupported format version {found!r}; this ogm-cube reads {readable}")
     return found
 
 

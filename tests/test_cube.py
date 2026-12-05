@@ -302,7 +302,7 @@ class TestMetadata:
 
     def test_file_records_format_and_software_version(self, cube_path: Path) -> None:
         with open_cube(cube_path) as cube:
-            assert cube.format_version == FORMAT_VERSION == "0.1"
+            assert cube.format_version == FORMAT_VERSION == "0.2"
             assert cube.software_version == ogm_cube.__version__
 
     def test_cube_and_layer_ids_are_uuids(self, cube_path: Path) -> None:
@@ -333,7 +333,7 @@ class TestMetadata:
         assert tags["dem#source_resolution"] == "{10,10}"
         assert tags["dem#source_items"].startswith("{S2A_MSIL2A")
         assert uuid.UUID(tags["dem#layer_id"])
-        assert tags["NC_GLOBAL#ogm_cube_format"] == "0.1"
+        assert tags["NC_GLOBAL#ogm_cube_format"] == "0.2"
 
 
 class TestForeignFiles:
@@ -343,6 +343,14 @@ class TestForeignFiles:
             ds.title = "not a cube"
         with pytest.raises(ValueError, match="not an ogm-cube file"):
             open_cube(path)
+
+    def test_a_file_of_format_0_1_is_read(self, cube_path: Path) -> None:
+        # A layer from one source is stored as in format 0.1, so only the version differs.
+        with netCDF4.Dataset(cube_path, "a") as ds:
+            ds.ogm_cube_format = "0.1"
+        with open_cube(cube_path) as cube:
+            assert cube.format_version == "0.1"
+            assert cube.layers["dem"].source_crs == ("EPSG:4326",)
 
     def test_an_unknown_format_version_is_rejected(self, cube_path: Path) -> None:
         with netCDF4.Dataset(cube_path, "a") as ds:

@@ -17,8 +17,8 @@ dem = LayerInfo(
     long_name="Surface elevation",
     units="m",
     source="copernicus-dem-glo30",
-    source_crs="EPSG:4326",
-    source_resolution=(1 / 3600, 1 / 3600),
+    source_crs=("EPSG:4326",),
+    source_resolution=((1 / 3600, 1 / 3600),),
     resampling="bilinear",
     standard_name="surface_altitude",
     vertical_datum="EGM2008",
@@ -33,7 +33,12 @@ long_name, units
 source, source_crs, source_resolution
 : The product or file the values come from, its CRS and its pixel size `(x, y)` in the units of
   that CRS. A source coarser than the grid has been resampled to a finer resolution than it
-  really has; tools that compute terrain indices need `source_resolution` to notice that.
+  really has; tools that compute terrain indices need `source_resolution` to notice that. Sources
+  in several CRS or resolutions, such as tiles from two UTM zones, give one entry each, in the
+  same order: `source_crs=("EPSG:32632", "EPSG:32633")` with
+  `source_resolution=((10, 10), (10, 10))`. These fields only record where the values came from;
+  the pixels of every layer lie on the grid of the cube. A single CRS and a single pair are
+  accepted as well and stored as tuples.
 
 resampling
 : How the source was brought onto the grid: one of {data}`~ogm_cube.RESAMPLING`, or `"none"`
@@ -125,9 +130,9 @@ cube.add_layer_from_rasters(
 Credentials and the query string of a URL, such as an access token, are not stored in
 `source_items`.
 
-The rasters of one layer must share CRS and resolution, for example tiles of one product. Where
-they overlap, a later raster replaces an earlier one. `source_crs`, `source_resolution` and
-`source_items` are taken from the files.
+The rasters of one layer can differ in CRS and resolution, for example tiles from two UTM zones;
+each is brought onto the grid on its own. Where they overlap, a later raster replaces an earlier
+one. `source_crs`, `source_resolution` and `source_items` are taken from the files.
 
 Each raster is processed only where it reaches the grid, block by block, so memory stays bounded
 even for a global raster on a large grid. The coordinate transformation is exact, and the
@@ -209,7 +214,7 @@ from ogm_cube import Window, open_cube
 
 with open_cube("area.nc") as cube:
     cube.grid  # the Grid the cube was written on
-    cube.layers["dem"].source_resolution  # (0.0002777..., 0.0002777...)
+    cube.layers["dem"].source_resolution  # ((0.0002777..., 0.0002777...),)
     data = cube.read(["dem"], Window(0, 0, 256, 256))
 ```
 

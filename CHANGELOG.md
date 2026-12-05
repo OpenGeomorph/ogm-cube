@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** the rasters of one layer may differ in CRS and resolution, for example tiles
+  from two UTM zones. `LayerInfo.source_crs` and `source_resolution` are now tuples with one
+  entry per combination of CRS and resolution: `("EPSG:32632",)` instead of `"EPSG:32632"` and
+  `((10.0, 10.0),)` instead of `(10.0, 10.0)`. A single value is still accepted when a
+  `LayerInfo` is created. Cubes are written in format 0.2; a layer from one CRS and resolution
+  is stored as in 0.1, and `open_cube` reads both versions (#51)
+
 ### Added
 
 - `scale` and `offset` in `CubeWriter.add_layer_from_rasters`: decode the band with them instead of
