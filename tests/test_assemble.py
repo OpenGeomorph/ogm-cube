@@ -188,6 +188,36 @@ class TestValues:
         layer = _build(tmp_path, [path], resampling="none")
         np.testing.assert_allclose(layer, 20_000 * 0.0000275 - 0.2, rtol=1e-6)
 
+    def test_given_scale_and_offset_decode_a_raster_without_them(self, tmp_path: Path) -> None:
+        digital = np.full(GRID.shape, 2_500, np.uint16)
+        path = _on_grid(tmp_path / "raw.tif", digital)
+        layer = _build(tmp_path, [path], resampling="none", scale=0.0001, offset=-0.1)
+        np.testing.assert_allclose(layer, 2_500 * 0.0001 - 0.1, rtol=1e-6)
+
+    def test_given_scale_and_offset_replace_the_stored_ones(self, tmp_path: Path) -> None:
+        digital = np.full(GRID.shape, 2_500, np.uint16)
+        path = _on_grid(tmp_path / "s.tif", digital, scale=0.0000275, offset=-0.2)
+        layer = _build(tmp_path, [path], resampling="none", scale=0.0001, offset=-0.1)
+        np.testing.assert_allclose(layer, 2_500 * 0.0001 - 0.1, rtol=1e-6)
+
+    @pytest.mark.parametrize(
+        ("given", "expected"),
+        [({"scale": 0.0001}, 2_500 * 0.0001 - 0.2), ({"offset": 0.0}, 2_500 * 0.0000275)],
+    )
+    def test_a_value_not_given_stays_as_stored(
+        self, tmp_path: Path, given: dict[str, float], expected: float
+    ) -> None:
+        digital = np.full(GRID.shape, 2_500, np.uint16)
+        path = _on_grid(tmp_path / "s.tif", digital, scale=0.0000275, offset=-0.2)
+        layer = _build(tmp_path, [path], resampling="none", **given)
+        np.testing.assert_allclose(layer, expected, rtol=1e-6)
+
+    def test_scale_and_offset_apply_after_resampling(self, tmp_path: Path) -> None:
+        path = _wgs84_raster(tmp_path / "src.tif")
+        plain = _build(tmp_path, [path], resampling="bilinear")
+        decoded = _build(tmp_path, [path], resampling="bilinear", scale=2.0, offset=-1.0)
+        np.testing.assert_allclose(decoded, plain * 2.0 - 1.0, rtol=1e-6)
+
     def test_another_band_can_be_read(self, tmp_path: Path) -> None:
         data = np.stack(
             [np.full(GRID.shape, 1.0, np.float32), np.full(GRID.shape, 2.0, np.float32)]
@@ -259,6 +289,25 @@ class TestChecks:
         )
         with CubeWriter(out, GRID) as cube, pytest.raises(ValueError):
             cube.add_layer_from_rasters("dem", [far], resampling="bilinear", **DESCRIPTION)
+        with open_cube(out) as cube:
+            assert cube.layers == {}
+
+    @pytest.mark.parametrize(
+        "given",
+        [
+            {"scale": 0.0},
+            {"scale": float("nan")},
+            {"scale": float("inf")},
+            {"offset": float("nan")},
+        ],
+    )
+    def test_an_unusable_scale_or_offset_is_rejected(
+        self, tmp_path: Path, given: dict[str, float]
+    ) -> None:
+        path = _on_grid(tmp_path / "a.tif", np.ones(GRID.shape, np.float32))
+        out = tmp_path / "cube.nc"
+        with CubeWriter(out, GRID) as cube, pytest.raises(ValueError, match="finite number"):
+            cube.add_layer_from_rasters("dem", [path], resampling="none", **DESCRIPTION, **given)
         with open_cube(out) as cube:
             assert cube.layers == {}
 

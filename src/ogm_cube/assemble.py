@@ -1,4 +1,4 @@
-"""Bringing local rasters onto the grid of a cube."""
+"""Bringing rasters onto the grid of a cube."""
 
 from __future__ import annotations
 
@@ -157,14 +157,28 @@ def _blocks(window: Window) -> Iterator[Window]:
             yield Window(row, col, height, width)
 
 
+def _check_decoding(scale: float | None, offset: float | None) -> None:
+    """Raise unless a given scale is finite and not 0 and a given offset is finite."""
+    if scale is not None and not (math.isfinite(scale) and scale != 0):
+        raise ValueError(f"scale must be a finite number other than 0, got {scale}")
+    if offset is not None and not math.isfinite(offset):
+        raise ValueError(f"offset must be a finite number, got {offset}")
+
+
 def _source_blocks(
-    path: str, band_index: int, grid: Grid, resampling: str
+    path: str,
+    band_index: int,
+    grid: Grid,
+    resampling: str,
+    scale: float | None = None,
+    offset: float | None = None,
 ) -> Iterator[tuple[Window, NDArray[np.float32]]]:
     """Blocks of one raster on the grid, NaN where the raster has no data.
 
     The raster's own nodata value is respected; a raster that declares none has data in every
-    pixel, so a value of 0 stays 0. Scale and offset stored with the band are applied, so the
-    values are physical quantities.
+    pixel, so a value of 0 stays 0. Scale and offset are applied after resampling, so the values
+    are physical quantities: ``scale`` and ``offset`` where given, otherwise those stored with
+    the band.
     """
     method = Resampling.nearest if resampling == "none" else Resampling[resampling]
     grid_crs = grid.crs.to_wkt()
@@ -172,8 +186,8 @@ def _source_blocks(
         footprint = _footprint(src, grid)
         if footprint is None:
             return
-        scale = float(src.scales[band_index - 1])
-        offset = float(src.offsets[band_index - 1])
+        scale = float(src.scales[band_index - 1]) if scale is None else scale
+        offset = float(src.offsets[band_index - 1]) if offset is None else offset
         x_scale, y_scale = _kernel_scales(src, grid, footprint)
         for block in _blocks(footprint):
             data = np.full((block.height, block.width), np.nan, dtype=np.float32)
