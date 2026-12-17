@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="696" height="288" viewBox="0 0 696 288" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cube-title cube-desc" id="cube-root">
+    <title id="cube-title">Writing and reading an ogm-cube</title>
+    <desc id="cube-desc">CubeWriter puts rasters in any CRS onto a Grid as layers described by LayerInfo and writes one NetCDF4/CF cube file, which open_cube reads by window, validate checks and file_sha256 fingerprints.</desc>
+    <defs>
+      <style>#cube-root { --color-paper:   #F3EBDD;
+      --color-ink:     #1E3550;
+      --color-muted:   #3F5670;
+      --color-accent:  #7F5F00;
+      --font-sans:     'Inter', system-ui, sans-serif;
+      --font-title:    'Inter Display', 'Inter', system-ui, sans-serif;
+      --font-mono:     ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace; }
+      #cube-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #cube-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#cube-root .diagram-container { overflow-x: visible; }
+}</style>
+      <marker id="cube-cube-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#3F5670"/></marker>
+    </defs>
+    <rect width="100%" height="100%" fill="#F3EBDD"/>
+    <!-- arrows before nodes -->
+    <path d="M168,40 H184 Q192,40 192,48 V82 Q192,90 200,90 H214" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <line x1="168" y1="104" x2="214" y2="104" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <path d="M168,168 H184 Q192,168 192,160 V126 Q192,118 200,118 H214" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <line x1="368" y1="104" x2="430" y2="104" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <path d="M468,132 V168 Q468,176 460,176 H280 Q272,176 272,184 V222" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <path d="M504,132 V192 Q504,200 496,200 H448 Q440,200 440,208 V222" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <path d="M540,132 V168 Q540,176 548,176 H600 Q608,176 608,184 V222" stroke="#3F5670" stroke-width="1.2" fill="none" marker-end="url(#cube-cube-arrow)"/>
+    <rect x="380" y="84" width="40" height="12" rx="2" fill="#F3EBDD"/>
+    <text x="400" y="93" fill="#4E6680" font-size="8" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.06em">WRITE</text>
+
+    <rect x="16" y="16" width="152" height="48" rx="6" fill="#F3EBDD"/>
+    <rect x="16" y="16" width="152" height="48" rx="6" fill="#3f5670" stroke="#4E6680" stroke-width="1" fill-opacity="0.10"/>
+    <rect x="24" y="22" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="40" y="31" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">IN</text>
+    <text x="92" y="44" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">Rasters</text>
+    <text x="92" y="58" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">any CRS · /vsicurl/</text>
+    <rect x="16" y="80" width="152" height="48" rx="6" fill="#F3EBDD"/>
+    <rect x="16" y="80" width="152" height="48" rx="6" fill="#3f5670" stroke="#4E6680" stroke-width="1" fill-opacity="0.10"/>
+    <rect x="24" y="86" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="40" y="95" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">IN</text>
+    <text x="92" y="108" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">Grid</text>
+    <text x="92" y="122" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">CRS · resolution · bounds</text>
+    <rect x="16" y="144" width="152" height="48" rx="6" fill="#F3EBDD"/>
+    <rect x="16" y="144" width="152" height="48" rx="6" fill="#3f5670" stroke="#4E6680" stroke-width="1" fill-opacity="0.10"/>
+    <rect x="24" y="150" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="40" y="159" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">IN</text>
+    <text x="92" y="172" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">LayerInfo</text>
+    <text x="92" y="186" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">units · source</text>
+    <rect x="216" y="76" width="152" height="56" rx="6" fill="#F3EBDD"/>
+    <rect x="216" y="76" width="152" height="56" rx="6" fill="#ffffff" stroke="#1E3550" stroke-width="1"/>
+    <rect x="224" y="82" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="240" y="91" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CLS</text>
+    <text x="292" y="108" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">CubeWriter</text>
+    <text x="292" y="122" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">add_layer_from_rasters</text>
+    <rect x="432" y="76" width="144" height="56" rx="6" fill="#F3EBDD"/>
+    <rect x="432" y="76" width="144" height="56" rx="6" fill="#f2b90f" stroke="#7F5F00" stroke-width="1" fill-opacity="0.30"/>
+    <rect x="440" y="82" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="456" y="91" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FILE</text>
+    <text x="504" y="108" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">Cube</text>
+    <text x="504" y="122" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">NetCDF4/CF · .nc</text>
+    <rect x="200" y="224" width="144" height="48" rx="6" fill="#F3EBDD"/>
+    <rect x="200" y="224" width="144" height="48" rx="6" fill="#ffffff" stroke="#1E3550" stroke-width="1"/>
+    <rect x="208" y="230" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="224" y="239" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FN</text>
+    <text x="272" y="252" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">open_cube</text>
+    <text x="272" y="266" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">Cube.read(window, halo)</text>
+    <rect x="368" y="224" width="144" height="48" rx="6" fill="#F3EBDD"/>
+    <rect x="368" y="224" width="144" height="48" rx="6" fill="#ffffff" stroke="#1E3550" stroke-width="1"/>
+    <rect x="376" y="230" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="392" y="239" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FN</text>
+    <text x="440" y="252" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">validate</text>
+    <text x="440" y="266" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">ValidationReport</text>
+    <rect x="536" y="224" width="144" height="48" rx="6" fill="#F3EBDD"/>
+    <rect x="536" y="224" width="144" height="48" rx="6" fill="#ffffff" stroke="#1E3550" stroke-width="1"/>
+    <rect x="544" y="230" width="32" height="12" rx="2" fill="none" stroke="#4E6680" stroke-opacity="0.5" stroke-width="0.8"/>
+    <text x="560" y="239" fill="#4E6680" font-size="7" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FN</text>
+    <text x="608" y="252" fill="#1E3550" font-size="12" font-weight="600" font-family="'Inter', system-ui, sans-serif" text-anchor="middle">file_sha256</text>
+    <text x="608" y="266" fill="#3F5670" font-size="9" font-family="ui-monospace, 'SFMono-Regular', 'DejaVu Sans Mono', monospace" text-anchor="middle">SHA-256 of the file</text>
+  </svg>
