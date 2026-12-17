@@ -5,9 +5,13 @@ and validate datacubes. A datacube holds the layers of an area, such as optical 
 and radar, on one common grid in a single NetCDF4/CF file, together with the provenance of every
 layer.
 
-The package is in its design phase. Today it provides the grid that every layer is placed on and
-writes and reads cubes of float32 layers that describe what they represent and where they came
-from; assembling cubes from rasters follows.
+The package is in alpha, and its API may still change. It builds layers from rasters at any path
+GDAL can open, local or on a web server, writes and reads cubes with the description and source of
+every layer, and validates them.
+
+```{image} _static/cube.svg
+:alt: CubeWriter puts rasters in any CRS onto a Grid as layers described by LayerInfo and writes one NetCDF4/CF cube file, which open_cube reads by window, validate checks and file_sha256 fingerprints.
+```
 
 ```{toctree}
 :caption: Getting started
